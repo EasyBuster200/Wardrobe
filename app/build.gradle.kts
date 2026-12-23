@@ -31,6 +31,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
+        // Where the app looks for new versions. Its releases must be readable without signing in.
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"EasyBuster200/Simao-Test\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -85,6 +87,7 @@ dependencies {
     implementation(libs.onnxruntime)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.mockwebserver)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     debugImplementation(libs.compose.ui.test.manifest)

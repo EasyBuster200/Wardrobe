@@ -27,6 +27,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +44,13 @@ import io.github.easybuster200.wardrobe.BuildConfig
 import io.github.easybuster200.wardrobe.R
 import io.github.easybuster200.wardrobe.data.ThemeMode
 import kotlinx.coroutines.launch
+import io.github.easybuster200.wardrobe.update.UpdateState
 import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
     val repository = repository()
+    val updater = updater()
     val scope = rememberCoroutineScope()
     val mode by repository.themeMode.collectAsState(initial = ThemeMode.System)
     Screen("Settings", onBack) { modifier ->
@@ -75,12 +78,30 @@ fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_download), null)
                 Text("Backup and restore", style = MaterialTheme.typography.bodyLarge)
             }
-            Text(
-                "Version ${BuildConfig.VERSION_NAME}", Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = updater.state != UpdateState.Checking, onClick = updater::checkNow)
+                    .heightIn(min = 56.dp).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_refresh), null)
+                Column {
+                    Text("Check for updates", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        when (updater.state) {
+                            UpdateState.Checking -> "Checking"
+                            UpdateState.UpToDate -> "You have the latest version, ${BuildConfig.VERSION_NAME}"
+                            UpdateState.CheckFailed -> "Couldn't check. Try again when you're online."
+                            else -> "Version ${BuildConfig.VERSION_NAME}"
+                        },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
+    DisposableEffect(updater) { onDispose(updater::clearAnswer) }
+    UpdateDialog(updater)
 }
 
 @Composable

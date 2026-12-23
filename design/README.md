@@ -1,6 +1,6 @@
 # Wardrobe app design
 
-A sideloaded Android app (Kotlin, Jetpack Compose, Material 3) that keeps a wardrobe of clothing photos and the outfits made from them. Nothing leaves the phone.
+A sideloaded Android app (Kotlin, Jetpack Compose, Material 3) that keeps a wardrobe of clothing photos and the outfits made from them. Clothes and outfits never leave the phone.
 
 **Direction: the fitting-room mat.** The clothes are the only colourful thing on screen. Surfaces are pure neutrals, so garment colour is not shifted. Every cutout rests on the same grey mat with a soft edge, in light and dark. One accent marks what can be tapped.
 
@@ -32,12 +32,13 @@ Confirmed by the user:
 ## App plan (confirmed)
 
 - Native Android in Kotlin and Jetpack Compose, Android 8+, sideloaded. One user per phone.
-- All data stays on the phone: Room database, images in private app storage, no internet permission.
+- All data stays on the phone: Room database, images in private app storage. The internet is used only to check for and download app updates.
 - Add clothes from the system camera or gallery. The background is removed on the phone, with the original photo kept as a fallback. Category is required; colour, season and notes are optional.
 - Wardrobe: photo grid filtered by category; edit and delete, with a warning if the item is in an outfit.
 - Outfits: free canvas to drag, resize, rotate and layer pieces, then name and save; reopen, edit, duplicate or delete.
 - Backup: export everything to one zip and restore from it.
 - Added in 1.1: several photos in one go, fixing a cutout by hand, changing an item's photo, and finding clothes by colour, season and words.
+- Added in 1.2: updates from inside the app.
 - Out of scope: accounts, sync, suggestions, wear calendar, sharing.
 
 ## Background removal

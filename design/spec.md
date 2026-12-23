@@ -98,6 +98,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Adding several | "Item 2 of 12", Skip, Save and next. The next two photos are prepared in the background | | | As Add. Closing asks "Stop adding?" |
 | Fix cutout | Photo with erased parts as a 25% ghost, Erase or Restore, brush size, undo, two-finger zoom, Done | | Progress circle | "Nothing is left. Restore part of the garment first." Leaving with changes: "Discard changes?" |
 | Search and filter | Search and Filter icons on Wardrobe. Search looks in category, colour and notes, ignoring accents. Filter sheet: colours and seasons, several of each, with a live count | "Nothing matches", Show all clothes | | |
+| Update | Over Wardrobe, Outfits and Settings only. "Update available" with version and size, Later or Update. Later asks again after a day | Settings: "You have the latest version" | Download progress with Cancel, then "Installing the update". Android may ask to confirm | "Update not installed" with the reason, Later or Try again. The daily check fails silently |
 | Item | Large cutout, facts, edit, delete | | | Delete dialog names the outfits that lose it |
 | Outfit canvas | Canvas, tool bar, wardrobe strip | Hint on canvas: "Tap clothes below to add them" | | Leaving with changes: "Discard changes?" |
 | Outfits | Grid, New outfit | "No outfits yet". With no clothes either, button reads Add clothes | As Wardrobe | |

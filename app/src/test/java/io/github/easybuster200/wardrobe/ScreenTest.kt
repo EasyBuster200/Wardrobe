@@ -33,10 +33,13 @@ import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Picture
 import io.github.easybuster200.wardrobe.data.Season
 import io.github.easybuster200.wardrobe.data.toMask
+import io.github.easybuster200.wardrobe.update.Release
+import io.github.easybuster200.wardrobe.update.UpdateState
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -227,5 +230,35 @@ class ScreenTest {
         compose.waitUntilDoesNotExist(shirt, 10_000)
         compose.onNode(jumper).assertIsDisplayed()
         shot("search")
+    }
+
+    @Test fun offersAnUpdateOverTheWardrobeAndAnswersInSettings() {
+        fun show(state: UpdateState) = compose.runOnUiThread { app.updater.state = state }
+        val release = Release("9.0.0", "", 47_000_000, null)
+        await("No clothes yet")
+        show(UpdateState.Available(release))
+        await("Update available")
+        shot("update-available")
+        tap("Later")
+        compose.waitUntilDoesNotExist(hasText("Update available"), 10_000)
+
+        show(UpdateState.Downloading(release, 0.4f))
+        await("Downloading the update")
+        shot("update-downloading")
+        tap("Cancel")
+        compose.waitUntilDoesNotExist(hasText("Downloading the update"), 10_000)
+
+        // Android's own question opens by itself, once.
+        show(UpdateState.Confirm(release, Intent("confirm")))
+        await("Ready to install")
+        assertEquals("confirm", shadowOf(compose.activity).nextStartedActivity.action)
+        assertNull(shadowOf(compose.activity).nextStartedActivity)
+        tap("Later")
+
+        compose.onNodeWithContentDescription("Settings").performClick()
+        await("Check for updates")
+        show(UpdateState.UpToDate)
+        await("You have the latest version, ${BuildConfig.VERSION_NAME}")
+        shot("update-settings")
     }
 }

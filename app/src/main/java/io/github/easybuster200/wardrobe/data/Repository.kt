@@ -3,6 +3,7 @@ package io.github.easybuster200.wardrobe.data
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
@@ -11,6 +12,7 @@ import io.github.easybuster200.wardrobe.image.Images
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,6 +23,7 @@ enum class ThemeMode(val label: String) { System("Follow phone"), Light("Light")
 
 private val Context.settings by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
+private val UPDATE_CHECK = longPreferencesKey("lastUpdateCheck")
 
 class Repository(private val context: Context) {
     val appContext: Context get() = context
@@ -40,6 +43,12 @@ class Repository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settings.edit { it[THEME] = mode.name }
+    }
+
+    suspend fun lastUpdateCheck(): Long = context.settings.data.first()[UPDATE_CHECK] ?: 0
+
+    suspend fun setLastUpdateCheck(time: Long) {
+        context.settings.edit { it[UPDATE_CHECK] = time }
     }
 
     fun file(name: String) = File(imageDir, name)

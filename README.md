@@ -1,9 +1,10 @@
 # Wardrobe
 
 A sideloaded Android app (8.0+) that keeps photos of your clothes and the outfits you make from them.
-Everything stays on the phone: the app has no internet permission.
+Your clothes and outfits stay on the phone. The app uses the internet only to look for new versions of itself.
 
 - Install: download the APK from this repository's Releases on your phone and open it.
+- Update: the app offers new versions itself (or Settings > Check for updates), from version 1.2 on
 - Releases and signing: [docs/signing.md](docs/signing.md)
 - Design: [design/README.md](design/README.md)
 - Build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK)

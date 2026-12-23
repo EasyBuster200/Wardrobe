@@ -31,9 +31,16 @@ import io.github.easybuster200.wardrobe.ui.ItemScreen
 import io.github.easybuster200.wardrobe.ui.LocalNavVisibility
 import io.github.easybuster200.wardrobe.ui.LocalSharedTransition
 import io.github.easybuster200.wardrobe.ui.SettingsScreen
+import io.github.easybuster200.wardrobe.ui.UpdateDialog
 import io.github.easybuster200.wardrobe.ui.WardrobeTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        // Test builds have a different signature, so a released version could never replace them.
+        if (!BuildConfig.DEBUG) (application as WardrobeApp).updater.checkDaily()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repository = (application as WardrobeApp).repository
@@ -85,6 +92,8 @@ private fun Navigation() {
                             onOutfit = { nav.navigate("outfit/$it") },
                             onSettings = { nav.navigate("settings") },
                         )
+                        // Only here and in Settings, so it never interrupts adding clothes or building an outfit.
+                        UpdateDialog()
                     }
                 }
                 composable("add?uris={uris}") { AddScreen(it.arguments?.getString("uris").orEmpty().lines().map(Uri::parse), back) }
