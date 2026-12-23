@@ -59,7 +59,7 @@ It is written in Kotlin with Jetpack Compose. The code is in `app/src/main/java/
 | `ui` | Screens |
 | `update` | Finding and installing new versions |
 
-More: [design](design/README.md) and [releases and signing](docs/signing.md).
+More: [design](design/README.md), [releases and signing](docs/signing.md) and [future features](docs/future-features.md).
 
 ## Licence
 
