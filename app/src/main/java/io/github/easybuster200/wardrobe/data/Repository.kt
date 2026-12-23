@@ -30,7 +30,8 @@ private val UPDATE_CHECK = longPreferencesKey("lastUpdateCheck")
 class Repository(private val context: Context) {
     val appContext: Context get() = context
 
-    private val db = Room.databaseBuilder(context, WardrobeDatabase::class.java, "wardrobe.db").build()
+    private val db = Room.databaseBuilder(context, WardrobeDatabase::class.java, "wardrobe.db")
+        .addMigrations(MIGRATION_3_4).addCallback(START_WITH_CATEGORIES).build()
     private val dao = db.dao()
 
     val imageDir = File(context.filesDir, "images").apply { mkdirs() }
@@ -38,6 +39,7 @@ class Repository(private val context: Context) {
     val items = dao.items()
     val outfits = dao.outfits()
     val pieces = dao.pieces()
+    val categories = dao.categories().map(::Categories)
 
     val themeMode = context.settings.data.map { prefs ->
         ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.System
@@ -93,10 +95,10 @@ class Repository(private val context: Context) {
 
     // Saves run to the end even if the screen closes, so files and database can't disagree.
     suspend fun addItem(
-        picture: Picture, category: Category, color: GarmentColor?, seasons: Int, notes: String,
+        picture: Picture, categoryId: Long, color: GarmentColor?, seasons: Int, notes: String,
     ): Long = withContext(Dispatchers.IO + NonCancellable) {
         val item = Item(
-            image = "", isCutout = false, photo = "", category = category, color = color, seasons = seasons,
+            image = "", isCutout = false, photo = "", categoryId = categoryId, color = color, seasons = seasons,
             notes = notes.trim(), createdAt = System.currentTimeMillis(),
         )
         store(picture) { withPicture -> dao.insertItem(item.withPicture()) }
@@ -146,7 +148,47 @@ class Repository(private val context: Context) {
 
     suspend fun deleteOutfit(id: Long) = dao.deleteOutfit(id)
 
-    suspend fun snapshot() = db.withTransaction { Snapshot(dao.allItems(), dao.allOutfits(), dao.allPieces()) }
+    /** Adds a sub-category to [parentId] and returns its id. */
+    suspend fun addSubcategory(name: String, parentId: Long): Long = db.withTransaction { insertLast(name, parentId) }
+
+    /** Adds a category together with its first sub-category, because it can't be without one. Returns the sub-category's id. */
+    suspend fun addCategory(name: String, firstSub: String): Long = db.withTransaction { insertLast(firstSub, insertLast(name, null)) }
+
+    private suspend fun insertLast(name: String, parentId: Long?): Long {
+        val siblings = Categories(dao.allCategories()).under(parentId)
+        return dao.insertCategory(Category(name = name.trim(), position = (siblings.lastOrNull()?.position ?: -1) + 1, parentId = parentId))
+    }
+
+    suspend fun renameCategory(category: Category, name: String) = dao.updateCategories(listOf(category.copy(name = name.trim())))
+
+    /** Moves a category one place up (-1) or down (+1) among its neighbours. */
+    suspend fun moveCategory(category: Category, step: Int) = db.withTransaction {
+        val siblings = Categories(dao.allCategories()).under(category.parentId).toMutableList()
+        val from = siblings.indexOfFirst { it.id == category.id }
+        val to = from + step
+        if (from >= 0 && to in siblings.indices) {
+            siblings.add(to, siblings.removeAt(from))
+            dao.updateCategories(siblings.mapIndexed { i, c -> c.copy(position = i) })
+        }
+    }
+
+    /**
+     * Deletes a category, with its sub-categories, or a single sub-category. Its clothes go to the
+     * sub-category [moveTo] first. Refuses to lose clothes, or to leave a list without any entry.
+     */
+    suspend fun deleteCategory(category: Category, moveTo: Long?) = db.withTransaction {
+        val categories = Categories(dao.allCategories())
+        val subs = categories.subsOf(category.id).map { it.id }
+        val going = subs + category.id
+        check(categories.under(category.parentId).size > 1) { "The last one has to stay" }
+        if (dao.countIn(going) > 0) {
+            check(moveTo != null && moveTo !in going && categories.subOf(moveTo) != null) { "The clothes need another sub-category" }
+            dao.moveItems(going, moveTo)
+        }
+        going.forEach { dao.deleteCategory(it) }
+    }
+
+    suspend fun snapshot() = db.withTransaction { Snapshot(dao.allItems(), dao.allOutfits(), dao.allPieces(), dao.allCategories()) }
 
     suspend fun export(uri: Uri, progress: (Int, Int) -> Unit) = withContext(Dispatchers.IO) {
         // Noted before reading, so anything added while exporting still counts as not backed up.
@@ -202,6 +244,8 @@ class Repository(private val context: Context) {
                 dao.clearPieces()
                 dao.clearOutfits()
                 dao.clearItems()
+                dao.clearCategories()
+                dao.insertCategories(staged.categories.sortedBy { it.parentId != null }) // Parents first.
                 dao.insertItems(renamed)
                 dao.insertOutfits(staged.outfits)
                 dao.insertPieces(staged.pieces.map { it.copy(id = 0) })

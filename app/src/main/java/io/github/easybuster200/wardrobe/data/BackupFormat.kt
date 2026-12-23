@@ -9,7 +9,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-data class Snapshot(val items: List<Item>, val outfits: List<Outfit>, val pieces: List<Piece>)
+data class Snapshot(val items: List<Item>, val outfits: List<Outfit>, val pieces: List<Piece>, val categories: List<Category>)
 
 class BadBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -17,7 +17,8 @@ class BadBackupException(message: String, cause: Throwable? = null) : Exception(
 object BackupFormat {
     private const val MANIFEST = "wardrobe.json"
     private const val IMAGES = "images/"
-    private const val VERSION = 1
+    /** 2 added the categories, which were fixed before. */
+    private const val VERSION = 2
     private val SAFE_NAME = Regex("[A-Za-z0-9_-]+\\.(png|jpg)")
 
     fun write(snapshot: Snapshot, imageDir: File, out: OutputStream, progress: (Int, Int) -> Unit) {
@@ -75,7 +76,11 @@ object BackupFormat {
     private fun validate(s: Snapshot, dir: File) {
         val itemIds = s.items.map { it.id }.toSet()
         val outfitIds = s.outfits.map { it.id }.toSet()
-        val ok = itemIds.size == s.items.size && outfitIds.size == s.outfits.size &&
+        val categories = Categories(s.categories)
+        val categoriesFit = s.categories.map { it.id }.toSet().size == s.categories.size &&
+            s.categories.all { it.parentId == null || categories[it.parentId]?.let { main -> main.parentId == null } == true } &&
+            categories.mains.isNotEmpty() && s.items.all { categories[it.categoryId] != null }
+        val ok = categoriesFit && itemIds.size == s.items.size && outfitIds.size == s.outfits.size &&
             s.pieces.all { it.itemId in itemIds && it.outfitId in outfitIds } &&
             s.items.all { File(dir, it.image).isFile }
         if (!ok) throw BadBackupException("Backup is incomplete")
@@ -85,9 +90,12 @@ object BackupFormat {
         .put("version", VERSION)
         .put("items", JSONArray(s.items.map {
             JSONObject().put("id", it.id).put("image", it.image).put("isCutout", it.isCutout)
-                .put("photo", it.photo).put("category", it.category.name).put("color", it.color?.name)
+                .put("photo", it.photo).put("categoryId", it.categoryId).put("color", it.color?.name)
                 .put("seasons", it.seasons).put("notes", it.notes).put("createdAt", it.createdAt)
                 .put("cropLeft", it.cropLeft).put("cropTop", it.cropTop)
+        }))
+        .put("categories", JSONArray(s.categories.map {
+            JSONObject().put("id", it.id).put("name", it.name).put("position", it.position).put("parentId", it.parentId)
         }))
         .put("outfits", JSONArray(s.outfits.map {
             JSONObject().put("id", it.id).put("name", it.name).put("createdAt", it.createdAt)
@@ -105,11 +113,19 @@ object BackupFormat {
         fun name(o: JSONObject, key: String) = o.getString(key).also {
             if (!SAFE_NAME.matches(it)) throw BadBackupException("Unexpected file name")
         }
+        // Older backups name one of the main categories instead.
+        val older = json.getInt("version") < 2
+        val categories = if (older) STARTING_CATEGORIES else objects("categories").map {
+            Category(it.getLong("id"), it.getString("name"), it.getInt("position"), if (it.has("parentId")) it.getLong("parentId") else null)
+        }
+        fun categoryOf(o: JSONObject) =
+            if (older) categories.first { it.parentId == null && it.name == o.getString("category") }.id else o.getLong("categoryId")
         return Snapshot(
+            categories = categories,
             items = objects("items").map {
                 Item(
                     id = it.getLong("id"), image = name(it, "image"), isCutout = it.getBoolean("isCutout"),
-                    photo = name(it, "photo"), category = Category.valueOf(it.getString("category")),
+                    photo = name(it, "photo"), categoryId = categoryOf(it),
                     color = if (it.has("color")) GarmentColor.valueOf(it.getString("color")) else null,
                     seasons = it.getInt("seasons"), notes = it.getString("notes"), createdAt = it.getLong("createdAt"),
                     // Missing from backups made before version 1.1.

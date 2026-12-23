@@ -5,13 +5,14 @@ import java.text.Normalizer
 private val ACCENTS = Regex("\\p{Mn}+")
 
 /** Lower case without accents, so "algodao" finds "Algodão". */
-private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "").lowercase()
+internal fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "").lowercase()
 
 private fun wordsOf(query: String) = plain(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
 
 /** What the wardrobe grid shows. An empty choice means "any". */
 data class WardrobeFilter(
-    val category: Category? = null,
+    /** A category or a sub-category. */
+    val categoryId: Long? = null,
     val colors: Set<GarmentColor> = emptySet(),
     val seasons: Set<Season> = emptySet(),
     val query: String = "",
@@ -24,12 +25,12 @@ data class WardrobeFilter(
     /** True when something other than the category narrows the grid. */
     val isNarrowed get() = sheetCount > 0 || words.isNotEmpty()
 
-    fun matches(item: Item): Boolean {
-        if (category != null && item.category != category) return false
+    fun matches(item: Item, categories: Categories): Boolean {
+        if (categoryId != null && item.categoryId != categoryId && categories.mainOf(item.categoryId)?.id != categoryId) return false
         if (colors.isNotEmpty() && item.color !in colors) return false
         if (seasons.isNotEmpty() && item.seasons and seasons.toMask() == 0) return false
         if (words.isEmpty()) return true
-        val text = plain(item.description)
+        val text = plain(categories.describe(item))
         return words.all { it in text }
     }
 }
@@ -45,11 +46,11 @@ data class OutfitFilter(
     private val words = wordsOf(query)
 
     /** Words are looked for in the name, the labels and the clothes in the outfit. */
-    fun matches(outfit: Outfit, clothes: List<Item>): Boolean {
+    fun matches(outfit: Outfit, clothes: List<Item>, categories: Categories): Boolean {
         if (occasions.isNotEmpty() && outfit.occasions and occasions.toOccasionMask() == 0) return false
         if (seasons.isNotEmpty() && outfit.seasons and seasons.toMask() == 0) return false
         if (words.isEmpty()) return true
-        val text = plain((listOf(outfit.name, outfit.labels) + clothes.map { it.description }).joinToString(" "))
+        val text = plain((listOf(outfit.name, outfit.labels) + clothes.map(categories::describe)).joinToString(" "))
         return words.all { it in text }
     }
 }

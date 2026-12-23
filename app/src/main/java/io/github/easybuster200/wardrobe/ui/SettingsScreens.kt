@@ -17,8 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +47,7 @@ import io.github.easybuster200.wardrobe.update.UpdateState
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onBackup: () -> Unit) {
     val repository = repository()
     val updater = updater()
     val scope = rememberCoroutineScope()
@@ -69,6 +68,15 @@ fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
                         Text(choice.label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onCategories).heightIn(min = 56.dp).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_checkroom), null)
+                Text("Categories", style = MaterialTheme.typography.bodyLarge)
             }
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onBackup).heightIn(min = 56.dp).padding(16.dp),
@@ -138,11 +146,11 @@ fun BackupScreen(onBack: () -> Unit, model: BackupViewModel = viewModel()) {
                 else -> null
             }
             if (failure != null) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                AppCard(color = MaterialTheme.colorScheme.errorContainer) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(failure.first, style = MaterialTheme.typography.titleMedium)
                         Text(failure.second)
-                        Button({ failure.third() }) { Text("Try again") }
+                        Button({ failure.third() }, Modifier.heightIn(min = 48.dp)) { Text("Try again") }
                     }
                 }
             }
@@ -156,7 +164,7 @@ fun BackupScreen(onBack: () -> Unit, model: BackupViewModel = viewModel()) {
                         Text("Saving ${state.done} of ${state.total} photos")
                     } else LinearProgressIndicator(Modifier.fillMaxWidth())
                 } else {
-                    Button({ chooseExport() }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Export backup") }
+                    Button({ chooseExport() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text("Export backup") }
                 }
             }
             Section("Restore from a backup", "Replaces everything in the app with the contents of a backup file.") {
@@ -169,7 +177,7 @@ fun BackupScreen(onBack: () -> Unit, model: BackupViewModel = viewModel()) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text("Restoring")
                     }
-                    else -> OutlinedButton({ chooseRestore() }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Choose backup file") }
+                    else -> OutlinedButton({ chooseRestore() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text("Choose backup file") }
                 }
             }
         }
@@ -208,10 +216,10 @@ private fun count(n: Int, noun: String) = "$n $noun${if (n == 1) "" else "s"}"
 
 @Composable
 private fun Section(title: String, body: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body, style = MaterialTheme.typography.bodyMedium)
+            Text(body, Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
             content()
         }
     }

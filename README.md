@@ -1,4 +1,9 @@
-# Wardrobe
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/svg/wardrobe-horizontal-white.svg">
+    <img src="design/logo/svg/wardrobe-horizontal-denim.svg" width="360" alt="Wardrobe">
+  </picture>
+</h1>
 
 An Android app for keeping photos of your clothes and putting outfits together from them.
 It removes the background from each photo on the phone itself. There is no account, and your clothes are never uploaded.
@@ -15,6 +20,7 @@ It removes the background from each photo on the phone itself. There is no accou
 
 - **Add clothes** from the camera or gallery, up to 50 photos at a time. The background is removed for you.
 - **Fix a cutout** by erasing or restoring parts with a brush, or keep the original photo.
+- **Sort clothes** into categories and sub-categories, and change those to suit your wardrobe.
 - **Find clothes** by category, colour, season or words in your notes.
 - **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them with occasions and seasons to find them by.
 - **Share an outfit** as a picture, or save it to your gallery.

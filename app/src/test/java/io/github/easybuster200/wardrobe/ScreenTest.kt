@@ -17,6 +17,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -24,12 +28,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.pinch
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
-import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Occasion
 import io.github.easybuster200.wardrobe.data.Outfit
@@ -76,7 +78,7 @@ class ScreenTest {
     /** What is on screen. Also saved as a picture when the tests run with the "shots" property set to a folder. */
     private fun shot(name: String): Bitmap {
         compose.waitForIdle()
-        val image = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888)
+        val image = Bitmap.createBitmap(1080, compose.activity.window.decorView.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread {
             // Dialogs and sheets are windows of their own, stacked on the main one.
             WindowInspector.getGlobalWindowViews().forEach { view ->
@@ -93,6 +95,11 @@ class ScreenTest {
     /** The wall in [testPhoto], as JPEG stores it. */
     private val wall = Color.rgb(231, 225, 211)
 
+    private val shirts = startingId("Tops", "Shirts")
+    private val jumpers = startingId("Tops", "Jumpers")
+    private val trainers = startingId("Shoes", "Trainers")
+    private val jeansId = startingId("Bottoms", "Jeans")
+
     private fun answerPicker(vararg photos: File) {
         val activity = shadowOf(compose.activity)
         val request = activity.nextStartedActivityForResult.intent
@@ -101,12 +108,13 @@ class ScreenTest {
         compose.runOnUiThread { activity.receiveResult(request, Activity.RESULT_OK, Intent().apply { clipData = clip }) }
     }
 
-    private fun addItem(name: String, category: Category, color: GarmentColor?, season: Season, notes: String) = runBlocking {
+    private fun addItem(name: String, category: Long, color: GarmentColor?, season: Season, notes: String) = runBlocking {
         app.repository.addItem(Picture(testPhoto(app, name, color!!.argb.toInt()), null, null), category, color, setOf(season).toMask(), notes)
     }
 
     @Before fun newPhone() = forgetSharedFolders()
 
+    @Config(qualifiers = TALL)
     @Test fun addsSeveralPhotosInOneGo() {
         await("Choose from gallery")
         tap("Choose from gallery")
@@ -118,7 +126,9 @@ class ScreenTest {
         tap("Use photo")
         compose.onNodeWithText("Save and next").assertIsNotEnabled()
         tap("Shoes")
-        compose.onNodeWithText("Notes, optional").performScrollTo().performTextInput("trainers")
+        compose.onNodeWithText("Save and next").assertIsNotEnabled() // A sub-category is needed too.
+        tap("Boots")
+        compose.onNodeWithText("Notes, optional").performTextInput("trainers")
         shot("add-batch")
         tap("Save and next")
 
@@ -130,10 +140,11 @@ class ScreenTest {
         await("Use photo")
         tap("Use photo")
         tap("Tops")
+        tap("Shirts")
         tap("Save item")
         await("Wardrobe")
         compose.waitUntil(10_000) { items.size == 2 }
-        assertEquals(listOf(Category.Shoes to "trainers", Category.Tops to ""), items.map { it.category to it.notes })
+        assertEquals(listOf(startingId("Shoes", "Boots") to "trainers", shirts to ""), items.map { it.categoryId to it.notes })
     }
 
     @Test fun leavingABatchAsksFirst() {
@@ -149,13 +160,13 @@ class ScreenTest {
     }
 
     @Test fun fixesACutoutByHandAndChangesIt() {
-        addItem("shirt", Category.Tops, GarmentColor.Red, Season.Summer, "")
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, red"), 10_000)
-        compose.onNodeWithContentDescription("Tops, red").performClick()
+        addItem("shirt", shirts, GarmentColor.Red, Season.Summer, "")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, Shirts, red"), 10_000)
+        compose.onNodeWithContentDescription("Tops, Shirts, red").performClick()
         compose.waitUntilAtLeastOneExists(hasContentDescription("Edit"), 10_000)
         compose.onNodeWithContentDescription("Edit").performClick()
         await("Fix cutout")
-        tap("Tops"); tap("Dresses") // A choice made before opening the editor must still be there after.
+        tap("Dresses"); tap("Long dresses") // A choice made before opening the editor must still be there after.
         shot("edit")
         tap("Fix cutout")
 
@@ -184,7 +195,7 @@ class ScreenTest {
         compose.waitUntil(10_000) { items.single().isCutout }
 
         val item = items.single()
-        assertEquals(Category.Dresses, item.category)
+        assertEquals(startingId("Dresses", "Long dresses"), item.categoryId)
         assertEquals(0, item.cropLeft)
         assertTrue("top ${item.cropTop}", item.cropTop!! in 80..110)
         val cutout = BitmapFactory.decodeFile(app.repository.file(item.image).path)
@@ -207,12 +218,12 @@ class ScreenTest {
     }
 
     @Test fun findsClothesByColourSeasonAndWords() {
-        addItem("a", Category.Tops, GarmentColor.Red, Season.Summer, "linen shirt")
-        addItem("b", Category.Tops, GarmentColor.Blue, Season.Winter, "wool jumper")
-        addItem("c", Category.Shoes, GarmentColor.Blue, Season.Summer, "trainers")
-        val shirt = hasContentDescription("Tops, red, linen shirt")
-        val jumper = hasContentDescription("Tops, blue, wool jumper")
-        val shoes = hasContentDescription("Shoes, blue, trainers")
+        addItem("a", shirts, GarmentColor.Red, Season.Summer, "linen shirt")
+        addItem("b", jumpers, GarmentColor.Blue, Season.Winter, "wool jumper")
+        addItem("c", trainers, GarmentColor.Blue, Season.Summer, "trainers")
+        val shirt = hasContentDescription("Tops, Shirts, red, linen shirt")
+        val jumper = hasContentDescription("Tops, Jumpers, blue, wool jumper")
+        val shoes = hasContentDescription("Shoes, Trainers, blue, trainers")
         compose.waitUntilAtLeastOneExists(shoes, 10_000)
 
         compose.onNodeWithContentDescription("Filter").performClick()
@@ -286,13 +297,14 @@ class ScreenTest {
         shot("update-settings")
     }
 
+    @Config(qualifiers = TALL)
     @Test fun buildsLabelsFindsAndSharesAnOutfit() {
-        addItem("jeans", Category.Bottoms, GarmentColor.Blue, Season.Winter, "jeans")
-        val jeans = hasContentDescription("Bottoms, blue, jeans")
+        addItem("jeans", jeansId, GarmentColor.Blue, Season.Winter, "jeans")
+        val jeans = hasContentDescription("Bottoms, Jeans, blue, jeans")
         compose.waitUntilAtLeastOneExists(jeans, 10_000)
         compose.onNode(jeans).performClick()
         await("New outfit with this")
-        compose.onNodeWithText("New outfit with this").performScrollTo().performClick()
+        compose.onNodeWithText("New outfit with this").performClick()
 
         // It opens with the jeans on the canvas, and leaving right away asks nothing.
         await("Save")
@@ -307,7 +319,7 @@ class ScreenTest {
         runBlocking { app.repository.saveOutfit(outfit, listOf(piece)) }
         await("Outfits with this")
         await("Outfit 1")
-        compose.onNodeWithText("Outfit 1").performScrollTo()
+        compose.onNodeWithText("Outfit 1")
         shot("item-outfits")
         compose.onNodeWithContentDescription("Back").performClick()
 
@@ -337,8 +349,8 @@ class ScreenTest {
     }
 
     @Test fun remindsAboutABackupUntilPutOff() {
-        addItem("shirt", Category.Tops, GarmentColor.Red, Season.Summer, "")
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, red"), 10_000)
+        addItem("shirt", shirts, GarmentColor.Red, Season.Summer, "")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, Shirts, red"), 10_000)
         compose.onAllNodesWithText("Time for a backup").assertCountEquals(0)
         runBlocking { app.repository.updateItem(items.single().copy(createdAt = System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000)) }
         await("Time for a backup")
@@ -350,4 +362,117 @@ class ScreenTest {
         tap("Later")
         compose.waitUntilDoesNotExist(hasText("Time for a backup"), 10_000)
     }
+
+    @Test fun choosingACategoryShowsItsSubCategoriesAndAWayBack() {
+        addItem("a", shirts, GarmentColor.Red, Season.Summer, "")
+        addItem("b", jumpers, GarmentColor.Blue, Season.Winter, "")
+        addItem("c", trainers, GarmentColor.Blue, Season.Summer, "")
+        val shirt = hasContentDescription("Tops, Shirts, red")
+        val jumper = hasContentDescription("Tops, Jumpers, blue")
+        val shoes = hasContentDescription("Shoes, Trainers, blue")
+        compose.waitUntilAtLeastOneExists(shoes, 10_000)
+        tap("Tops")
+        await("Long sleeves")
+        compose.onNodeWithText("Bottoms").assertDoesNotExist()
+        compose.onNode(shirt).assertIsDisplayed()
+        compose.onNode(jumper).assertIsDisplayed()
+        compose.onNode(shoes).assertDoesNotExist()
+        shot("subs")
+        tap("Shirts")
+        compose.waitUntilDoesNotExist(jumper, 10_000)
+        compose.onNode(shirt).assertIsDisplayed()
+        tap("Long sleeves")
+        await("No long sleeves yet")
+        tap("All")
+        compose.waitUntilAtLeastOneExists(jumper, 10_000)
+        compose.onNodeWithContentDescription("Tops, back to all categories").performClick()
+        await("Bottoms")
+        compose.onNode(shoes).assertIsDisplayed()
+        // The phone's Back button leads back too, instead of closing the app.
+        tap("Bottoms")
+        await("Jeans")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        await("Bottoms")
+
+        // The sheet for picking clothes for an outfit works the same way.
+        tap("Outfits")
+        tap("New outfit")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("All clothes"), 10_000)
+        compose.onNodeWithContentDescription("All clothes").performClick()
+        await("Tops")
+        tap("Tops")
+        await("T-shirts")
+        tap("T-shirts")
+        compose.waitForIdle()
+        shot("outfit-sheet")
+        compose.onNodeWithContentDescription("Tops, back to all categories").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = TALL)
+    @Test fun makesCategoriesWhileAddingAnItem() {
+        await("Choose from gallery")
+        tap("Choose from gallery")
+        answerPicker(testPhoto(app, "one"))
+        await("Use photo")
+        tap("Use photo")
+        tap("New category")
+        await("Its first sub-category")
+        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
+        type("New category", "tops")
+        await("There is already one called tops.")
+        compose.onNodeWithText("Add").assertIsNotEnabled()
+        type("New category", "wear") // Now "topswear" or "weartops", either way new.
+        compose.onNodeWithText("Add").assertIsNotEnabled() // It needs a sub-category.
+        type("Its first sub-category", "Capes")
+        shot("new-category")
+        compose.onNodeWithText("Add").performClick()
+        await("New sub-category")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Capes").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Save item").assertIsEnabled()
+
+        compose.onNodeWithText("New sub-category").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction() and hasText("New sub-category of", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction() and hasText("New sub-category of", substring = true)).performTextInput("Ponchos")
+        compose.onNodeWithText("Save item").assertIsNotEnabled() // Not until it is added or cancelled.
+        compose.onNodeWithText("Add").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Save item") and isEnabled(), 10_000)
+        tap("Save item")
+        compose.waitUntil(10_000) { items.size == 1 }
+        assertEquals("Ponchos", runBlocking { app.repository.snapshot() }.let { s -> s.categories.single { it.id == s.items.single().categoryId }.name })
+    }
+
+    @Test fun managesCategoriesInSettings() {
+        addItem("a", shirts, GarmentColor.Red, Season.Summer, "")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, Shirts, red"), 10_000)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        await("Categories")
+        tap("Categories")
+        await("7 sub-categories, 1 item")
+        shot("categories")
+        tap("Tops")
+        await("Polos")
+
+        compose.onNodeWithContentDescription("Options for Polos").performClick()
+        await("Rename")
+        tap("Rename")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Polo shirts")
+        tap("Rename")
+        await("Polo shirts")
+        shot("subcategories")
+
+        // Its clothes have to go somewhere first.
+        compose.onNodeWithContentDescription("Options for Shirts").performClick()
+        await("Delete")
+        tap("Delete")
+        await("Where should its 1 item go?")
+        compose.onNodeWithText("Move and delete").assertIsNotEnabled()
+        shot("delete-category")
+        compose.onNode(hasText("Hoodies") and isSelectable()).performClick()
+        tap("Move and delete")
+        compose.waitUntil(10_000) { items.single().categoryId == startingId("Tops", "Hoodies") }
+        compose.waitUntilDoesNotExist(hasContentDescription("Options for Shirts"), 10_000)
+    }
 }
+
+/** Room for a whole form: with this test clock, performScrollTo never returns, on any screen that scrolls. */
+private const val TALL = "w411dp-h1500dp-420dpi"

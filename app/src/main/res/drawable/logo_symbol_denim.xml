@@ -1,0 +1,6 @@
+<!-- The hanging W. Written by design/logo/build.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#2A4C8F" android:pathData="M89 67.88 A39 39 0 1 1 147.5 101.65 A15 15 0 0 0 140 114.64 L140 121.84 L180 191.12 L227.61 108.66 A12 12 0 0 1 248.39 120.66 L190.39 221.12 A12 12 0 0 1 169.61 221.12 L128 149.06 L86.39 221.12 A12 12 0 0 1 65.61 221.12 L7.61 120.66 A12 12 0 0 1 28.39 108.66 L76 191.12 L116 121.84 L116 114.64 A39 39 0 0 1 135.5 80.87 A15 15 0 1 0 113 67.88 A12 12 0 0 1 89 67.88 Z"/>
+</vector>

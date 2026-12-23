@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.easybuster200.wardrobe.R
-import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.WardrobeFilter
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Piece
 import io.github.easybuster200.wardrobe.image.Garment
@@ -169,8 +169,10 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
     }
 
     if (browsing) {
-        var filter by rememberSaveable { mutableStateOf<Category?>(null) }
+        var filter by rememberSaveable { mutableStateOf<Long?>(null) }
         ModalBottomSheet({ browsing = false }) {
+            val categories = LocalCategories.current
+            val shown = items.filter { WardrobeFilter(categoryId = filter).matches(it, categories) }
             CategoryFilter(filter) { filter = it }
             LazyVerticalGrid(
                 GridCells.Adaptive(104.dp),
@@ -179,7 +181,7 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(items.filter { filter == null || it.category == filter }, key = { it.id }) { item ->
+                items(shown, key = { it.id }) { item ->
                     StripTile(item, Modifier.aspectRatio(0.75f)) { model.add(item.id); browsing = false }
                 }
             }
@@ -194,12 +196,10 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
             onDismissRequest = { naming = false },
             title = { Text("Save outfit") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
-                    Text("Occasion, optional", style = MaterialTheme.typography.titleSmall)
-                    OccasionChips(occasions) { occasions = occasions xor it }
-                    Text("Season, optional", style = MaterialTheme.typography.titleSmall)
-                    SeasonChips(seasons) { seasons = seasons xor it }
+                    Group("Occasion, optional") { OccasionChips(occasions) { occasions = occasions xor it } }
+                    Group("Season, optional") { SeasonChips(seasons) { seasons = seasons xor it } }
                 }
             },
             confirmButton = {
@@ -224,7 +224,8 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
 
 @Composable
 private fun StripTile(item: Item, modifier: Modifier, onClick: () -> Unit) {
-    Mat(modifier.semantics { contentDescription = item.description }.clickable(onClickLabel = "Add to outfit", onClick = onClick)) {
+    val description = LocalCategories.current.describe(item)
+    Mat(modifier.semantics { contentDescription = description }.clickable(onClickLabel = "Add to outfit", onClick = onClick), MaterialTheme.shapes.medium) {
         ItemImage(item, Modifier.fillMaxSize(), 240)
     }
 }
@@ -232,6 +233,7 @@ private fun StripTile(item: Item, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun EditableCanvas(model: CanvasViewModel, items: Map<Long, Item>) {
     val aspects = remember { mutableStateMapOf<Long, Float>() }
+    val categories = LocalCategories.current
     var dragging by remember { mutableStateOf<Int?>(null) }
     val currentItems by rememberUpdatedState(items)
     val reach = with(LocalDensity.current) { 24.dp.toPx() }
@@ -325,7 +327,7 @@ private fun EditableCanvas(model: CanvasViewModel, items: Map<Long, Item>) {
                             Modifier.offset { IntOffset((p.x * w - 24.dp.toPx()).roundToInt(), (p.y * h - 24.dp.toPx()).roundToInt()) }
                                 .size(48.dp)
                                 .semantics {
-                                    contentDescription = item.description
+                                    contentDescription = categories.describe(item)
                                     this.selected = model.selected == p.key
                                     onClick("Select") { model.selected = p.key; true }
                                     customActions = listOf(

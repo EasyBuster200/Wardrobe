@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.content.FileProvider
+import io.github.easybuster200.wardrobe.data.STARTING_CATEGORIES
 import io.github.easybuster200.wardrobe.image.Images
 import java.io.File
 
@@ -26,4 +27,10 @@ fun testPhoto(context: Context, name: String, color: Int = Color.RED): File {
 fun forgetSharedFolders() {
     val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
     (cache.get(null) as MutableMap<*, *>).clear()
+}
+
+/** The id of a sub-category every new wardrobe starts with. */
+fun startingId(main: String, sub: String): Long {
+    val parent = STARTING_CATEGORIES.single { it.name == main && it.parentId == null }
+    return STARTING_CATEGORIES.single { it.name == sub && it.parentId == parent.id }.id
 }

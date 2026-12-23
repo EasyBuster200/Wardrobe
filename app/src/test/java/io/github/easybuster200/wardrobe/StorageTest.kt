@@ -20,7 +20,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.core.app.ApplicationProvider
-import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.BackupFormat
+import io.github.easybuster200.wardrobe.data.Categories
+import io.github.easybuster200.wardrobe.data.STARTING_CATEGORIES
 import io.github.easybuster200.wardrobe.data.Crop
 import io.github.easybuster200.wardrobe.data.Outfit
 import io.github.easybuster200.wardrobe.data.Picture
@@ -53,6 +55,8 @@ class StorageTest {
 
     @Test fun wardrobeFromVersion1Dot2SurvivesTheUpdate() = survives(2)
 
+    @Test fun wardrobeFromVersion1Dot3SurvivesTheUpdate() = survives(3)
+
     /** Builds the database exactly as an older version did, from its recorded schema. */
     private fun survives(databaseVersion: Int) = runBlocking {
         val schema = JSONObject(File("schemas/io.github.easybuster200.wardrobe.data.WardrobeDatabase/$databaseVersion.json").readText())
@@ -77,6 +81,8 @@ class StorageTest {
         assertEquals("wool", item.notes)
         assertEquals("a.png", item.image)
         assertNull(item.cropLeft)
+        assertEquals(STARTING_CATEGORIES, snapshot.categories)
+        assertEquals("Tops", Categories(snapshot.categories)[item.categoryId]!!.name)
         assertEquals(Outfit(3, "Work", 20, 0, 0), snapshot.outfits.single())
         assertEquals(7L, snapshot.pieces.single().itemId)
     }
@@ -94,7 +100,7 @@ class StorageTest {
     @Test fun changingAPictureReplacesTheFilesAndKeepsOutfitsLinedUp() = runBlocking {
         val repository = app.repository
         val photo = testPhoto(app, "first")
-        val id = repository.addItem(Picture(photo, null, null), Category.Tops, null, 0, "")
+        val id = repository.addItem(Picture(photo, null, null), startingId("Tops", "T-shirts"), null, 0, "")
         val outfit = repository.saveOutfit(Outfit(name = "O", createdAt = 1), listOf(Piece(outfitId = 0, itemId = id, x = 0.5f, y = 0.5f, width = 0.6f, rotation = 0f, z = 0)))
         val old = repository.item(id)!!
 
@@ -110,7 +116,7 @@ class StorageTest {
     }
 
     private fun savedOutfit(): Outfit = runBlocking {
-        val id = app.repository.addItem(Picture(testPhoto(app, "p", Color.BLUE), null, null), Category.Tops, null, 0, "")
+        val id = app.repository.addItem(Picture(testPhoto(app, "p", Color.BLUE), null, null), startingId("Tops", "T-shirts"), null, 0, "")
         // The photo fills the canvas from side to side.
         val outfit = app.repository.saveOutfit(Outfit(name = "Friday", createdAt = 1), listOf(Piece(outfitId = 0, itemId = id, x = 0.5f, y = 0.5f, width = 0.5f, rotation = 0f, z = 0)))
         app.repository.outfit(outfit)!!
@@ -185,5 +191,61 @@ class StorageTest {
                 scenario.recreate()
             }
         }
+    }
+
+    private fun categories() = runBlocking { Categories(app.repository.snapshot().categories) }
+
+    @Test fun categoriesCanBeAddedRenamedAndReordered() = runBlocking {
+        val repository = app.repository
+        val bikinis = repository.addCategory(" Swimwear ", "Bikinis")
+        assertEquals("Swimwear", categories().mains.last().name)
+        assertEquals("Swimwear", categories().mainOf(bikinis)!!.name)
+        val swimwear = categories().mainOf(bikinis)!!
+        repository.addSubcategory("Trunks", swimwear.id)
+        repository.renameCategory(categories()[bikinis]!!, "Swimsuits")
+        assertEquals(listOf("Swimsuits", "Trunks"), categories().subsOf(swimwear.id).map { it.name })
+        repository.moveCategory(categories()[bikinis]!!, 1)
+        repository.moveCategory(categories()[bikinis]!!, 1) // Already last.
+        assertEquals(listOf("Trunks", "Swimsuits"), categories().subsOf(swimwear.id).map { it.name })
+        repository.moveCategory(swimwear, -1)
+        assertEquals("Accessories", categories().mains.last().name)
+    }
+
+    @Test fun deletingACategoryNeverLosesClothes() = runBlocking {
+        val repository = app.repository
+        val shirts = startingId("Tops", "T-shirts")
+        val id = repository.addItem(Picture(testPhoto(app, "p"), null, null), shirts, null, 0, "")
+        val tops = categories().mainOf(shirts)!!
+        assertTrue(runCatching { repository.deleteCategory(tops, null) }.isFailure)
+        assertTrue("into itself", runCatching { repository.deleteCategory(tops, startingId("Tops", "Hoodies")) }.isFailure)
+        assertEquals(shirts, repository.item(id)!!.categoryId)
+
+        val boots = startingId("Shoes", "Boots")
+        repository.deleteCategory(tops, boots)
+        assertEquals(boots, repository.item(id)!!.categoryId)
+        assertNull(categories()[tops.id])
+        assertTrue(categories().subsOf(tops.id).isEmpty())
+        // Empty ones need no destination.
+        repository.deleteCategory(categories()[startingId("Shoes", "Heels")]!!, null)
+        assertNull(categories()[startingId("Shoes", "Heels")])
+    }
+
+    @Test fun theLastSubCategoryHasToStay() = runBlocking {
+        val only = app.repository.addCategory("Swimwear", "Bikinis")
+        assertTrue(runCatching { app.repository.deleteCategory(categories()[only]!!, null) }.isFailure)
+        assertEquals("Bikinis", categories()[only]!!.name)
+    }
+
+    @Test fun aBackupBringsItsOwnCategories() = runBlocking {
+        val repository = app.repository
+        val trunks = repository.addCategory("Swimwear", "Trunks")
+        repository.addItem(Picture(testPhoto(app, "p"), null, null), trunks, null, 0, "blue")
+        val file = File(app.cacheDir, "backup.zip")
+        BackupFormat.write(repository.snapshot(), repository.imageDir, file.outputStream()) { _, _ -> }
+        repository.deleteCategory(categories().mainOf(trunks)!!, startingId("Shoes", "Boots"))
+
+        repository.commitRestore(repository.stageRestore(Uri.fromFile(file)) {})
+        val back = repository.snapshot()
+        assertEquals("Swimwear, Trunks, blue", Categories(back.categories).describe(back.items.single()))
     }
 }

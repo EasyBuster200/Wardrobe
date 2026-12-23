@@ -13,6 +13,7 @@ A sideloaded Android app (Kotlin, Jetpack Compose, Material 3) that keeps a ward
 | [preview.html](preview.html) | Clickable preview; open in a browser from this folder |
 | `fonts/` | Bricolage Grotesque and Instrument Sans variable TTFs, with OFL licences |
 | `icons/` | Material Symbols Rounded as Android vector drawables, with licence |
+| [logo/](logo/README.md) | Logo and app icon: files, usage guide and their source |
 | [tools/build.py](tools/build.py) | Source of the colour values; regenerates tokens and checks contrast |
 
 After changing a token: `python3 design/tools/build.py` (add the path to the `rounded/` folder of `@material-symbols/svg-400` only when adding icons).
@@ -40,6 +41,7 @@ Confirmed by the user:
 - Added in 1.1: several photos in one go, fixing a cutout by hand, changing an item's photo, and finding clothes by colour, season and words.
 - Added in 1.2: updates from inside the app.
 - Added in 1.3: occasions and seasons for outfits, outfit pictures, outfits per item, a backup reminder, and keeping unfinished outfits.
+- Added in 1.4: sub-categories, and categories you can change. Every item needs a sub-category, and every category has at least one.
 - Out of scope: accounts and sync. Ideas for later are in [future features](../docs/future-features.md).
 
 ## Background removal
