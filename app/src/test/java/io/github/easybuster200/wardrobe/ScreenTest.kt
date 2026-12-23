@@ -47,6 +47,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -103,6 +104,8 @@ class ScreenTest {
     private fun addItem(name: String, category: Category, color: GarmentColor?, season: Season, notes: String) = runBlocking {
         app.repository.addItem(Picture(testPhoto(app, name, color!!.argb.toInt()), null, null), category, color, setOf(season).toMask(), notes)
     }
+
+    @Before fun newPhone() = forgetSharedFolders()
 
     @Test fun addsSeveralPhotosInOneGo() {
         await("Choose from gallery")

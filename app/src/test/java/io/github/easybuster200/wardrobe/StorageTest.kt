@@ -33,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,6 +46,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StorageTest {
     private val app = ApplicationProvider.getApplicationContext<WardrobeApp>()
+
+    @Before fun newPhone() = forgetSharedFolders()
 
     @Test fun wardrobeFromVersion1Dot0SurvivesTheUpdate() = survives(1)
 
