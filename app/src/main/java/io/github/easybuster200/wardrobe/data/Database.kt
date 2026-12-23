@@ -1,6 +1,7 @@
 package io.github.easybuster200.wardrobe.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -41,7 +42,13 @@ data class Outfit(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
-)
+    @ColumnInfo(defaultValue = "0") val occasions: Int = 0,
+    @ColumnInfo(defaultValue = "0") val seasons: Int = 0,
+) {
+    /** The occasions and seasons in words, for example "Work, Autumn". */
+    val labels: String
+        get() = (occasionsOf(occasions).map { it.label } + seasonsOf(seasons).map { it.label }).joinToString()
+}
 
 /** One garment on an outfit's canvas. Positions are fractions of the canvas, so they suit any screen. */
 @Entity(
@@ -104,8 +111,8 @@ interface WardrobeDao {
 
 // Future schema changes must add a migration: app updates keep this database.
 @Database(
-    entities = [Item::class, Outfit::class, Piece::class], version = 2, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [Item::class, Outfit::class, Piece::class], version = 3, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class WardrobeDatabase : RoomDatabase() {
     abstract fun dao(): WardrobeDao

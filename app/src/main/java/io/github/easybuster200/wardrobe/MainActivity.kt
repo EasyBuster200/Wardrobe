@@ -91,6 +91,7 @@ private fun Navigation() {
                             onItem = { nav.navigate("item/$it") },
                             onOutfit = { nav.navigate("outfit/$it") },
                             onSettings = { nav.navigate("settings") },
+                            onBackup = { nav.navigate("backup") },
                         )
                         // Only here and in Settings, so it never interrupts adding clothes or building an outfit.
                         UpdateDialog()
@@ -100,11 +101,16 @@ private fun Navigation() {
                 composable("item/{id}", id) {
                     val itemId = it.arguments!!.getLong("id")
                     CompositionLocalProvider(LocalNavVisibility provides this) {
-                        ItemScreen(itemId, onBack = back, onEdit = { nav.navigate("edit/$itemId") })
+                        ItemScreen(
+                            itemId, onBack = back, onEdit = { nav.navigate("edit/$itemId") },
+                            onOutfit = { outfit -> nav.navigate("outfit/$outfit") }, onNewOutfit = { nav.navigate("outfit/0?item=$itemId") },
+                        )
                     }
                 }
                 composable("edit/{id}", id) { EditScreen(it.arguments!!.getLong("id"), back) }
-                composable("outfit/{id}", id) { CanvasScreen(it.arguments!!.getLong("id"), back) }
+                composable("outfit/{id}?item={item}", id + navArgument("item") { type = NavType.LongType; defaultValue = 0L }) {
+                    CanvasScreen(it.arguments!!.getLong("id"), it.arguments!!.getLong("item"), back)
+                }
                 composable("settings") { SettingsScreen(back, onBackup = { nav.navigate("backup") }) }
                 composable("backup") { BackupScreen(back) }
             }

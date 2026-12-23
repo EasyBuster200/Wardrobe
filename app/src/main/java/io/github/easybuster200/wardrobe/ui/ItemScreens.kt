@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +19,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -50,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.easybuster200.wardrobe.R
@@ -60,7 +65,6 @@ import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Picture
 import io.github.easybuster200.wardrobe.data.Season
 import io.github.easybuster200.wardrobe.data.seasonsOf
-import io.github.easybuster200.wardrobe.data.toMask
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -91,14 +95,7 @@ private fun ItemForm(
             Text("Colour, optional", style = MaterialTheme.typography.titleSmall)
             ColorSwatches({ it == color }, Role.RadioButton) { color = if (color == it) null else it }
             Text("Season, optional", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val chosen = seasonsOf(seasons)
-                Season.entries.forEach { season ->
-                    CheckChip(season.label, season in chosen) {
-                        seasons = (if (season in chosen) chosen - season else chosen + season).toMask()
-                    }
-                }
-            }
+            SeasonChips(seasons) { seasons = seasons xor it }
             OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes, optional") })
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -374,10 +371,12 @@ fun EditScreen(id: Long, onBack: () -> Unit, model: PictureViewModel = viewModel
 }
 
 @Composable
-fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
+fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit, onOutfit: (Long) -> Unit, onNewOutfit: () -> Unit) {
     val repository = repository()
     val scope = rememberCoroutineScope()
     val items by repository.items.collectAsState(initial = null)
+    val outfits by repository.outfits.collectAsState(initial = emptyList())
+    val pieces by repository.pieces.collectAsState(initial = emptyList())
     var confirm by remember { mutableStateOf<List<String>?>(null) }
     val item = items?.firstOrNull { it.id == id }
 
@@ -407,18 +406,33 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
             item.color?.let { Fact("Colour", it.label) }
             seasonsOf(item.seasons).takeIf { it.isNotEmpty() }?.let { s -> Fact("Season", s.joinToString { it.label }) }
             if (item.notes.isNotBlank()) Fact("Notes", item.notes)
+            val byId = remember(items) { items.orEmpty().associateBy { it.id } }
+            val piecesOf = remember(pieces) { pieces.groupBy { it.outfitId } }
+            val using = outfits.filter { outfit -> piecesOf[outfit.id].orEmpty().any { it.itemId == id } }
+            if (using.isNotEmpty()) {
+                Text("Outfits with this", style = MaterialTheme.typography.titleMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(using, key = { it.id }) { outfit ->
+                        Column(Modifier.width(132.dp).clickable(onClickLabel = "Open") { onOutfit(outfit.id) }) {
+                            OutfitPreview(piecesOf[outfit.id].orEmpty(), byId, Modifier.fillMaxWidth())
+                            Text(outfit.name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onNewOutfit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New outfit with this") }
         }
     }
 
-    val outfits = confirm
-    if (outfits != null && item != null) {
+    val affected = confirm
+    if (affected != null && item != null) {
         AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text("Delete this item?") },
             text = {
                 Text(
-                    if (outfits.isEmpty()) "It will be removed from your wardrobe."
-                    else "It will also be removed from these outfits: ${outfits.joinToString()}."
+                    if (affected.isEmpty()) "It will be removed from your wardrobe."
+                    else "It will also be removed from these outfits: ${affected.joinToString()}."
                 )
             },
             confirmButton = {

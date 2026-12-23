@@ -64,6 +64,12 @@ import io.github.easybuster200.wardrobe.WardrobeApp
 import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
+import io.github.easybuster200.wardrobe.data.Occasion
+import io.github.easybuster200.wardrobe.data.Season
+import io.github.easybuster200.wardrobe.data.occasionsOf
+import io.github.easybuster200.wardrobe.data.seasonsOf
+import io.github.easybuster200.wardrobe.data.toMask
+import io.github.easybuster200.wardrobe.data.toOccasionMask
 import io.github.easybuster200.wardrobe.image.Garment
 import io.github.easybuster200.wardrobe.image.GarmentCache
 import kotlinx.coroutines.Dispatchers
@@ -274,6 +280,24 @@ fun ColorSwatches(isSelected: (GarmentColor) -> Boolean, role: Role, onClick: (G
                 )
             }
         }
+    }
+}
+
+/** [mask] holds a bit per season; a tap reports the bit to flip. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SeasonChips(mask: Int, onFlip: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Season.entries.forEach { CheckChip(it.label, it in seasonsOf(mask)) { onFlip(setOf(it).toMask()) } }
+    }
+}
+
+/** [mask] holds a bit per occasion; a tap reports the bit to flip. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OccasionChips(mask: Int, onFlip: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Occasion.entries.forEach { CheckChip(it.label, it in occasionsOf(mask)) { onFlip(setOf(it).toOccasionMask()) } }
     }
 }
 

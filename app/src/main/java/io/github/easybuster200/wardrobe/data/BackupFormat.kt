@@ -91,6 +91,7 @@ object BackupFormat {
         }))
         .put("outfits", JSONArray(s.outfits.map {
             JSONObject().put("id", it.id).put("name", it.name).put("createdAt", it.createdAt)
+                .put("occasions", it.occasions).put("seasons", it.seasons)
         }))
         .put("pieces", JSONArray(s.pieces.map {
             JSONObject().put("outfitId", it.outfitId).put("itemId", it.itemId)
@@ -116,7 +117,10 @@ object BackupFormat {
                     cropTop = if (it.has("cropTop")) it.getInt("cropTop") else null,
                 )
             },
-            outfits = objects("outfits").map { Outfit(it.getLong("id"), it.getString("name"), it.getLong("createdAt")) },
+            outfits = objects("outfits").map {
+                // Occasions and seasons are missing from backups made before version 1.3.
+                Outfit(it.getLong("id"), it.getString("name"), it.getLong("createdAt"), it.optInt("occasions"), it.optInt("seasons"))
+            },
             pieces = objects("pieces").map {
                 Piece(
                     outfitId = it.getLong("outfitId"), itemId = it.getLong("itemId"),

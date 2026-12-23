@@ -1,5 +1,18 @@
 package io.github.easybuster200.wardrobe
 
+import io.github.easybuster200.wardrobe.data.toOccasionMask
+import io.github.easybuster200.wardrobe.data.toMask
+import io.github.easybuster200.wardrobe.data.Season
+import io.github.easybuster200.wardrobe.data.Occasion
+import org.robolectric.Shadows.shadowOf
+import io.github.easybuster200.wardrobe.ui.OutfitPicture
+import io.github.easybuster200.wardrobe.ui.CanvasViewModel
+import androidx.lifecycle.viewmodel.testing.viewModelScenario
+import androidx.lifecycle.createSavedStateHandle
+import androidx.core.content.IntentCompat
+import android.os.Looper
+import android.net.Uri
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -33,9 +46,13 @@ import java.io.File
 class StorageTest {
     private val app = ApplicationProvider.getApplicationContext<WardrobeApp>()
 
-    /** Builds the database exactly as version 1.0 did, from its recorded schema. */
-    @Test fun wardrobeFromVersion1SurvivesTheUpdate() = runBlocking {
-        val schema = JSONObject(File("schemas/io.github.easybuster200.wardrobe.data.WardrobeDatabase/1.json").readText())
+    @Test fun wardrobeFromVersion1Dot0SurvivesTheUpdate() = survives(1)
+
+    @Test fun wardrobeFromVersion1Dot2SurvivesTheUpdate() = survives(2)
+
+    /** Builds the database exactly as an older version did, from its recorded schema. */
+    private fun survives(databaseVersion: Int) = runBlocking {
+        val schema = JSONObject(File("schemas/io.github.easybuster200.wardrobe.data.WardrobeDatabase/$databaseVersion.json").readText())
             .getJSONObject("database")
         val path = app.getDatabasePath("wardrobe.db").apply { parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
@@ -48,16 +65,16 @@ class StorageTest {
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
             db.execSQL("INSERT INTO items (id, image, isCutout, photo, category, color, seasons, notes, createdAt) VALUES (7, 'a.png', 1, 'a.jpg', 'Tops', 'Red', 5, 'wool', 10)")
-            db.execSQL("INSERT INTO outfits VALUES (3, 'Work', 20)")
+            db.execSQL("INSERT INTO outfits (id, name, createdAt) VALUES (3, 'Work', 20)")
             db.execSQL("INSERT INTO pieces (outfitId, itemId, x, y, width, rotation, z) VALUES (3, 7, 0.5, 0.25, 0.4, 15, 0)")
-            db.version = 1
+            db.version = databaseVersion
         }
         val snapshot = Repository(app).snapshot()
         val item = snapshot.items.single()
         assertEquals("wool", item.notes)
         assertEquals("a.png", item.image)
         assertNull(item.cropLeft)
-        assertEquals("Work", snapshot.outfits.single().name)
+        assertEquals(Outfit(3, "Work", 20, 0, 0), snapshot.outfits.single())
         assertEquals(7L, snapshot.pieces.single().itemId)
     }
 
@@ -87,5 +104,83 @@ class StorageTest {
         assertTrue(repository.file(new.image).isFile && repository.file(new.photo).isFile)
         assertFalse(repository.file(old.photo).exists())
         assertEquals(0.4f, repository.piecesOf(outfit).single().width, 1e-4f)
+    }
+
+    private fun savedOutfit(): Outfit = runBlocking {
+        val id = app.repository.addItem(Picture(testPhoto(app, "p", Color.BLUE), null, null), Category.Tops, null, 0, "")
+        // The photo fills the canvas from side to side.
+        val outfit = app.repository.saveOutfit(Outfit(name = "Friday", createdAt = 1), listOf(Piece(outfitId = 0, itemId = id, x = 0.5f, y = 0.5f, width = 0.5f, rotation = 0f, z = 0)))
+        app.repository.outfit(outfit)!!
+    }
+
+    private fun assertShowsOutfit(picture: Bitmap) {
+        assertEquals(1080, picture.width)
+        assertEquals(1440, picture.height)
+        val centre = picture.getPixel(540, 720)
+        assertTrue("centre ${Integer.toHexString(centre)}", Color.blue(centre) > 200 && Color.red(centre) < 60)
+        assertEquals("mat", Color.rgb(0xD8, 0xD8, 0xD8), picture.getPixel(20, 20))
+    }
+
+    @Test fun sharesAnOutfitAsAPicture() = runBlocking {
+        val chooser = OutfitPicture.share(app.repository, savedOutfit())
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        val uri = IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals("Friday.png", uri.lastPathSegment)
+        assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertShowsOutfit(BitmapFactory.decodeFile(File(app.cacheDir, "share/Friday.png").path))
+    }
+
+    /** What happens when Android closes the app in the background and the user comes back. */
+    @Test fun anUnfinishedOutfitSurvivesTheAppBeingClosed() {
+        val outfit = savedOutfit()
+        viewModelScenario { CanvasViewModel(app, createSavedStateHandle()) }.use { scenario ->
+            fun settle(done: () -> Boolean) = repeat(400) { if (!done()) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } }
+            scenario.viewModel.load(outfit.id)
+            settle { scenario.viewModel.outfit != null }
+            val key = scenario.viewModel.pieces.single().key
+            scenario.viewModel.update(key) { it.copy(x = 0.2f, rotation = 30f) }
+            scenario.viewModel.add(scenario.viewModel.pieces.single().itemId)
+
+            scenario.recreate()
+            val back = scenario.viewModel
+            back.load(outfit.id)
+            settle { back.outfit != null }
+            assertEquals(2, back.pieces.size)
+            assertEquals(0.2f, back.pieces[0].x, 0f)
+            assertEquals(30f, back.pieces[0].rotation, 0f)
+            assertEquals(back.pieces[1].key, back.selected)
+            assertTrue(back.changed)
+            assertEquals("Friday", back.suggestedName)
+        }
+    }
+
+    @Test fun savingKeepsTheLabelsAndTheSameOutfit() {
+        val outfit = savedOutfit()
+        viewModelScenario { CanvasViewModel(app, createSavedStateHandle()) }.use { scenario ->
+            fun settle(done: () -> Boolean) = repeat(400) { if (!done()) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } }
+            scenario.viewModel.load(outfit.id)
+            settle { scenario.viewModel.outfit != null }
+            var saved = false
+            scenario.viewModel.save("Friday night", setOf(Occasion.GoingOut).toOccasionMask(), setOf(Season.Winter).toMask()) { saved = true }
+            settle { saved }
+            val stored = runBlocking { app.repository.snapshot() }
+            assertEquals("Friday night", stored.outfits.single().name)
+            assertEquals("Going out, Winter", stored.outfits.single().labels)
+            assertEquals(outfit.id, stored.outfits.single().id)
+            assertEquals(1, stored.pieces.size)
+        }
+    }
+
+    @Test fun anUnchangedOutfitIsReadAgain() {
+        val outfit = savedOutfit()
+        viewModelScenario { CanvasViewModel(app, createSavedStateHandle()) }.use { scenario ->
+            repeat(2) {
+                scenario.viewModel.load(outfit.id)
+                repeat(400) { if (scenario.viewModel.outfit == null) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } }
+                assertEquals(1, scenario.viewModel.pieces.size)
+                assertFalse(scenario.viewModel.changed)
+                scenario.recreate()
+            }
+        }
     }
 }

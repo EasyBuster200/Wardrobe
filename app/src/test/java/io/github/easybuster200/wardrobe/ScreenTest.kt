@@ -1,5 +1,6 @@
 package io.github.easybuster200.wardrobe
 
+import androidx.compose.ui.test.assertCountEquals
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
@@ -30,7 +31,11 @@ import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.GarmentColor
+import io.github.easybuster200.wardrobe.data.Occasion
+import io.github.easybuster200.wardrobe.data.Outfit
 import io.github.easybuster200.wardrobe.data.Picture
+import io.github.easybuster200.wardrobe.data.Piece
+import io.github.easybuster200.wardrobe.data.toOccasionMask
 import io.github.easybuster200.wardrobe.data.Season
 import io.github.easybuster200.wardrobe.data.toMask
 import io.github.easybuster200.wardrobe.update.Release
@@ -260,5 +265,70 @@ class ScreenTest {
         show(UpdateState.UpToDate)
         await("You have the latest version, ${BuildConfig.VERSION_NAME}")
         shot("update-settings")
+    }
+
+    @Test fun buildsLabelsFindsAndSharesAnOutfit() {
+        addItem("jeans", Category.Bottoms, GarmentColor.Blue, Season.Winter, "jeans")
+        val jeans = hasContentDescription("Bottoms, blue, jeans")
+        compose.waitUntilAtLeastOneExists(jeans, 10_000)
+        compose.onNode(jeans).performClick()
+        await("New outfit with this")
+        compose.onNodeWithText("New outfit with this").performScrollTo().performClick()
+
+        // It opens with the jeans on the canvas, and leaving right away asks nothing.
+        await("Save")
+        compose.onNodeWithText("Save").assertIsEnabled()
+        shot("new-outfit")
+        compose.onNodeWithContentDescription("Close").performClick()
+        await("New outfit with this")
+        // The dialog that names an outfit can't be shown here: a text field in a dialog never settles
+        // on a computer. StorageTest covers the saving itself.
+        val outfit = Outfit(name = "Outfit 1", createdAt = 1, occasions = setOf(Occasion.Work).toOccasionMask())
+        val piece = Piece(outfitId = 0, itemId = items.single().id, x = 0.5f, y = 0.5f, width = 0.6f, rotation = 0f, z = 0)
+        runBlocking { app.repository.saveOutfit(outfit, listOf(piece)) }
+        await("Outfits with this")
+        await("Outfit 1")
+        compose.onNodeWithText("Outfit 1").performScrollTo()
+        shot("item-outfits")
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        await("Outfits")
+        tap("Outfits")
+        compose.waitUntilAtLeastOneExists(hasText("Work"), 10_000)
+        shot("outfits")
+        compose.onNodeWithContentDescription("Filter").performClick()
+        await("Occasion")
+        tap("Sport")
+        await("Show 0 outfits")
+        shot("outfit-filter")
+        tap("Show 0 outfits")
+        await("Nothing matches")
+        tap("Show all outfits")
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithText("Search your outfits").performTextInput("jeans")
+        await("Outfit 1")
+
+        compose.onNodeWithContentDescription("Options for Outfit 1").performClick()
+        await("Share picture")
+        shot("outfit-menu")
+        tap("Share picture")
+        var sent: Intent? = null
+        compose.waitUntil(10_000) { shadowOf(compose.activity).nextStartedActivity?.also { sent = it } != null }
+        assertEquals(Intent.ACTION_CHOOSER, sent!!.action)
+    }
+
+    @Test fun remindsAboutABackupUntilPutOff() {
+        addItem("shirt", Category.Tops, GarmentColor.Red, Season.Summer, "")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, red"), 10_000)
+        compose.onAllNodesWithText("Time for a backup").assertCountEquals(0)
+        runBlocking { app.repository.updateItem(items.single().copy(createdAt = System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000)) }
+        await("Time for a backup")
+        shot("backup-reminder")
+        tap("Back up")
+        await("Export everything")
+        compose.onNodeWithContentDescription("Back").performClick()
+        await("Time for a backup")
+        tap("Later")
+        compose.waitUntilDoesNotExist(hasText("Time for a backup"), 10_000)
     }
 }

@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +79,7 @@ import io.github.easybuster200.wardrobe.R
 import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Piece
+import io.github.easybuster200.wardrobe.image.Garment
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -111,19 +116,24 @@ private fun PieceImage(item: Item, p: Placed, aspects: Aspects, w: Float, h: Flo
     val lift by animateFloatAsState(if (lifted) 1f else 0f, tween(100), label = "lift")
     val colors = LocalGarmentColors.current
     Canvas(Modifier.fillMaxSize()) {
-        val width = p.width * w * (1f + 0.04f * lift)
-        val height = width * aspect
-        val center = Offset(p.x * w, p.y * h)
-        rotate(p.rotation, center) {
-            drawGarment(garment, colors, center.x - width / 2, center.y - height / 2, width, height, 1f + lift)
-        }
+        drawPiece(garment, colors, p, w, h, lift)
+    }
+}
+
+/** Draws one piece on a canvas of [w] by [h]. [lift] goes to 1 while it is dragged. */
+fun DrawScope.drawPiece(garment: Garment, colors: GarmentColors, p: Placed, w: Float, h: Float, lift: Float = 0f) {
+    val width = p.width * w * (1f + 0.04f * lift)
+    val height = width * garment.bitmap.height / garment.bitmap.width
+    val center = Offset(p.x * w, p.y * h)
+    rotate(p.rotation, center) {
+        drawGarment(garment, colors, center.x - width / 2, center.y - height / 2, width, height, 1f + lift)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CanvasScreen(id: Long, onBack: () -> Unit, model: CanvasViewModel = viewModel()) {
-    LaunchedEffect(id) { model.load(id) }
+fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasViewModel = viewModel()) {
+    LaunchedEffect(id) { model.load(id, firstItem) }
     val items by repository().items.collectAsState(initial = emptyList())
     val byId = items.associateBy { it.id }
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -178,12 +188,22 @@ fun CanvasScreen(id: Long, onBack: () -> Unit, model: CanvasViewModel = viewMode
 
     if (naming) {
         var name by rememberSaveable { mutableStateOf(model.suggestedName) }
+        var occasions by rememberSaveable { mutableIntStateOf(model.outfit?.occasions ?: 0) }
+        var seasons by rememberSaveable { mutableIntStateOf(model.outfit?.seasons ?: 0) }
         AlertDialog(
             onDismissRequest = { naming = false },
-            title = { Text("Name this outfit") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+            title = { Text("Save outfit") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
+                    Text("Occasion, optional", style = MaterialTheme.typography.titleSmall)
+                    OccasionChips(occasions) { occasions = occasions xor it }
+                    Text("Season, optional", style = MaterialTheme.typography.titleSmall)
+                    SeasonChips(seasons) { seasons = seasons xor it }
+                }
+            },
             confirmButton = {
-                TextButton({ naming = false; model.save(name.trim(), onBack) }, enabled = name.isNotBlank()) { Text("Save") }
+                TextButton({ naming = false; model.save(name.trim(), occasions, seasons, onBack) }, enabled = name.isNotBlank()) { Text("Save") }
             },
             dismissButton = { TextButton({ naming = false }) { Text("Cancel") } },
         )

@@ -1,6 +1,7 @@
 package io.github.easybuster200.wardrobe.ui
 
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -8,8 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -77,16 +78,20 @@ import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Outfit
+import io.github.easybuster200.wardrobe.data.OutfitFilter
 import io.github.easybuster200.wardrobe.data.Piece
 import io.github.easybuster200.wardrobe.data.Season
 import io.github.easybuster200.wardrobe.data.WardrobeFilter
+import io.github.easybuster200.wardrobe.data.isBackupDue
+import io.github.easybuster200.wardrobe.data.occasionsOf
 import io.github.easybuster200.wardrobe.data.seasonsOf
-import io.github.easybuster200.wardrobe.data.toMask
+import io.github.easybuster200.wardrobe.data.snoozeFrom
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Long) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Long) -> Unit, onSettings: () -> Unit, onBackup: () -> Unit) {
     val repository = repository()
     // Null until the database has answered, so the empty state doesn't flash.
     val items by repository.items.collectAsState(initial = null)
@@ -102,12 +107,27 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
     val filter = remember(category, colors, seasons, query) {
         WardrobeFilter(category, colors.toSet(), seasonsOf(seasons), query)
     }
+    var outfitOccasions by rememberSaveable { mutableIntStateOf(0) }
+    var outfitSeasons by rememberSaveable { mutableIntStateOf(0) }
+    val outfitFilter = remember(outfitOccasions, outfitSeasons, query) {
+        OutfitFilter(occasionsOf(outfitOccasions), seasonsOf(outfitSeasons), query)
+    }
+    // The search words stay when switching tabs, so "jumper" finds the jumper and then its outfits.
     val stopSearching = { searching = false; query = "" }
-    BackHandler(enabled = searching && tab == 0, onBack = stopSearching)
+    BackHandler(enabled = searching, onBack = stopSearching)
+    val byId = remember(items) { items.orEmpty().associateBy { it.id } }
+    val piecesOf = remember(pieces) { pieces.groupBy { it.outfitId } }
+    val shownOutfits = remember(outfits, piecesOf, byId, outfitFilter) {
+        outfits.orEmpty().filter { outfit ->
+            outfitFilter.matches(outfit, piecesOf[outfit.id].orEmpty().mapNotNull { byId[it.itemId] })
+        }
+    }
+    val backupTimes by repository.backupTimes.collectAsState(initial = null)
     var adding by rememberSaveable { mutableStateOf(false) }
     val picker = rememberPhotoPicker(several = true, onPicked = onAdd)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val gridState = rememberLazyGridState()
     val expanded by remember { derivedStateOf { gridState.firstVisibleItemIndex == 0 } }
 
@@ -116,15 +136,16 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
             TopAppBar(
                 title = { Text(if (tab == 0) "Wardrobe" else "Outfits", style = MaterialTheme.typography.headlineMedium) },
                 actions = {
-                    if (tab == 0 && !items.isNullOrEmpty()) {
+                    val inUse = if (tab == 0) filter.sheetCount else outfitFilter.sheetCount
+                    if (if (tab == 0) !items.isNullOrEmpty() else !outfits.isNullOrEmpty()) {
                         IconButton({ if (searching) stopSearching() else searching = true }) {
                             Icon(painterResource(if (searching) R.drawable.ic_close else R.drawable.ic_search), if (searching) "Close search" else "Search")
                         }
                         IconButton({ filtering = true }) {
-                            BadgedBox({ if (filter.sheetCount > 0) Badge { Text("${filter.sheetCount}") } }) {
+                            BadgedBox({ if (inUse > 0) Badge { Text("$inUse") } }) {
                                 Icon(
                                     painterResource(R.drawable.ic_tune),
-                                    if (filter.sheetCount > 0) "Filter, ${filter.sheetCount} in use" else "Filter",
+                                    if (inUse > 0) "Filter, $inUse in use" else "Filter",
                                 )
                             }
                         }
@@ -169,7 +190,10 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
                     EmptyState("No clothes yet", "Photograph a piece of clothing to start your wardrobe.",
                         "Take a photo" to picker.camera, "Choose from gallery" to picker.gallery)
                 } else {
-                    if (searching) SearchField(query) { query = it }
+                    if (searching) SearchField("Search your clothes", query) { query = it }
+                    else if (backupTimes?.isBackupDue(all, outfits.orEmpty(), System.currentTimeMillis()) == true) {
+                        BackupReminder(onBackup) { scope.launch { repository.snoozeBackupReminder(snoozeFrom(System.currentTimeMillis())) } }
+                    }
                     CategoryFilter(category) { category = it }
                     val shown = remember(all, filter) { all.filter(filter::matches) }
                     if (shown.isEmpty() && filter.isNarrowed) {
@@ -201,18 +225,44 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
                             "New outfit" to { onOutfit(0) })
                     }
                 } else {
-                    val byId = all.associateBy { it.id }
-                    LazyVerticalGrid(
+                    if (searching) SearchField("Search your outfits", query) { query = it }
+                    if (shownOutfits.isEmpty()) {
+                        EmptyState("Nothing matches", "No outfits fit this search and these filters.",
+                            "Show all outfits" to { outfitOccasions = 0; outfitSeasons = 0; stopSearching() })
+                    } else LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(saved, key = { it.id }) { outfit ->
-                            val own = pieces.filter { it.outfitId == outfit.id }
+                        items(shownOutfits, key = { it.id }) { outfit ->
                             OutfitCard(
-                                outfit, own, byId,
+                                outfit, piecesOf[outfit.id].orEmpty(), byId,
                                 onOpen = { onOutfit(outfit.id) },
+                                onShare = {
+                                    scope.launch {
+                                        try {
+                                            context.startActivity(OutfitPicture.share(repository, outfit))
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            snackbar.showSnackbar(errorText(e, "Couldn't make the picture. Try again."))
+                                        }
+                                    }
+                                },
+                                onSavePicture = {
+                                    scope.launch {
+                                        val message = try {
+                                            if (Build.VERSION.SDK_INT >= 29) OutfitPicture.save(repository, outfit)
+                                            "Saved to your gallery, in Pictures/Wardrobe"
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            errorText(e, "Couldn't save the picture. Try again.")
+                                        }
+                                        snackbar.showSnackbar(message)
+                                    }
+                                },
                                 onDuplicate = { scope.launch { repository.duplicateOutfit(outfit) } },
                                 onDelete = {
                                     scope.launch {
@@ -236,18 +286,45 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
         AddSheet(onDismiss = { adding = false }, picker = picker)
     }
     if (filtering) {
-        FilterSheet(
-            filter, items.orEmpty().count(filter::matches),
-            onColor = { colors = if (it in colors) colors - it else colors + it },
-            onSeason = { seasons = seasons xor setOf(it).toMask() },
-            onClear = { colors = emptyList(); seasons = 0 },
-            onDismiss = { filtering = false },
-        )
+        if (tab == 0) {
+            FilterSheet(filter.sheetCount, items.orEmpty().count(filter::matches), "item",
+                onClear = { colors = emptyList(); seasons = 0 }, onDismiss = { filtering = false }) {
+                Text("Colour", style = MaterialTheme.typography.titleSmall)
+                ColorSwatches({ it in colors }, Role.Checkbox) { colors = if (it in colors) colors - it else colors + it }
+                Text("Season", style = MaterialTheme.typography.titleSmall)
+                SeasonChips(seasons) { seasons = seasons xor it }
+            }
+        } else {
+            FilterSheet(outfitFilter.sheetCount, shownOutfits.size, "outfit",
+                onClear = { outfitOccasions = 0; outfitSeasons = 0 }, onDismiss = { filtering = false }) {
+                Text("Occasion", style = MaterialTheme.typography.titleSmall)
+                OccasionChips(outfitOccasions) { outfitOccasions = outfitOccasions xor it }
+                Text("Season", style = MaterialTheme.typography.titleSmall)
+                SeasonChips(outfitSeasons) { outfitSeasons = outfitSeasons xor it }
+            }
+        }
     }
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun BackupReminder(onBackup: () -> Unit, onLater: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp)) {
+            Text("Time for a backup", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "You've added things that exist only on this phone. Save a copy somewhere else.",
+                Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onLater) { Text("Later") }
+                TextButton(onBackup) { Text("Back up") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(label: String, query: String, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     // Only when search opens, not each time the screen comes back.
     var focused by rememberSaveable { mutableStateOf(false) }
@@ -257,17 +334,16 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         query, onChange,
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
         singleLine = true,
-        label = { Text("Search your clothes") },
+        label = { Text(label) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilterSheet(
-    filter: WardrobeFilter, matching: Int,
-    onColor: (GarmentColor) -> Unit, onSeason: (Season) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit,
+    inUse: Int, matching: Int, noun: String, onClear: () -> Unit, onDismiss: () -> Unit, choices: @Composable () -> Unit,
 ) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
@@ -276,16 +352,11 @@ private fun FilterSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Filter", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClear, enabled = filter.sheetCount > 0) { Text("Clear") }
+                TextButton(onClear, enabled = inUse > 0) { Text("Clear") }
             }
-            Text("Colour", style = MaterialTheme.typography.titleSmall)
-            ColorSwatches({ it in filter.colors }, Role.Checkbox, onColor)
-            Text("Season", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Season.entries.forEach { CheckChip(it.label, it in filter.seasons) { onSeason(it) } }
-            }
+            choices()
             Button(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(if (matching == 1) "Show 1 item" else "Show $matching items")
+                Text("Show $matching $noun${if (matching == 1) "" else "s"}")
             }
         }
     }
@@ -328,17 +399,29 @@ private fun GarmentTile(item: Item, onClick: () -> Unit) {
 @Composable
 private fun OutfitCard(
     outfit: Outfit, pieces: List<Piece>, items: Map<Long, Item>,
-    onOpen: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit,
+    onOpen: () -> Unit, onShare: () -> Unit, onSavePicture: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Options")) {
         OutfitPreview(pieces, items, Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(outfit.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f)) {
+                Text(outfit.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (outfit.labels.isNotEmpty()) {
+                    Text(
+                        outfit.labels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Box {
                 IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "Options for ${outfit.name}") }
                 DropdownMenu(menu, { menu = false }) {
-                    listOf("Edit" to onOpen, "Duplicate" to onDuplicate, "Delete" to onDelete).forEach { (label, action) ->
+                    listOfNotNull(
+                        "Edit" to onOpen, "Share picture" to onShare,
+                        ("Save picture" to onSavePicture).takeIf { OutfitPicture.canSave },
+                        "Duplicate" to onDuplicate, "Delete" to onDelete,
+                    ).forEach { (label, action) ->
                         DropdownMenuItem({ Text(label) }, { menu = false; action() })
                     }
                 }

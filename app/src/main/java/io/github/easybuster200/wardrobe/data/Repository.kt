@@ -23,6 +23,8 @@ enum class ThemeMode(val label: String) { System("Follow phone"), Light("Light")
 
 private val Context.settings by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
+private val LAST_BACKUP = longPreferencesKey("lastBackup")
+private val BACKUP_SNOOZE = longPreferencesKey("backupSnoozedUntil")
 private val UPDATE_CHECK = longPreferencesKey("lastUpdateCheck")
 
 class Repository(private val context: Context) {
@@ -43,6 +45,16 @@ class Repository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settings.edit { it[THEME] = mode.name }
+    }
+
+    val backupTimes = context.settings.data.map { BackupTimes(it[LAST_BACKUP] ?: 0, it[BACKUP_SNOOZE] ?: 0) }
+
+    private suspend fun setLastBackup(time: Long) {
+        context.settings.edit { it[LAST_BACKUP] = time }
+    }
+
+    suspend fun snoozeBackupReminder(until: Long) {
+        context.settings.edit { it[BACKUP_SNOOZE] = until }
     }
 
     suspend fun lastUpdateCheck(): Long = context.settings.data.first()[UPDATE_CHECK] ?: 0
@@ -127,7 +139,7 @@ class Repository(private val context: Context) {
 
     suspend fun duplicateOutfit(outfit: Outfit) {
         saveOutfit(
-            Outfit(name = "${outfit.name} copy", createdAt = System.currentTimeMillis()),
+            outfit.copy(id = 0, name = "${outfit.name} copy", createdAt = System.currentTimeMillis()),
             dao.piecesOf(outfit.id),
         )
     }
@@ -137,6 +149,8 @@ class Repository(private val context: Context) {
     suspend fun snapshot() = db.withTransaction { Snapshot(dao.allItems(), dao.allOutfits(), dao.allPieces()) }
 
     suspend fun export(uri: Uri, progress: (Int, Int) -> Unit) = withContext(Dispatchers.IO) {
+        // Noted before reading, so anything added while exporting still counts as not backed up.
+        val started = System.currentTimeMillis()
         val snapshot = snapshot()
         val job = coroutineContext
         try {
@@ -150,6 +164,7 @@ class Repository(private val context: Context) {
             runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
             throw e
         }
+        setLastBackup(started)
     }
 
     private val stagingDir get() = File(context.cacheDir, "restore")
@@ -198,6 +213,8 @@ class Repository(private val context: Context) {
         val keep = renamed.flatMap { listOf(it.image, it.photo) }.toSet()
         imageDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         discardRestore()
+        // What is on the phone now is exactly what the backup holds.
+        setLastBackup(System.currentTimeMillis())
     }
 
     fun discardRestore() {

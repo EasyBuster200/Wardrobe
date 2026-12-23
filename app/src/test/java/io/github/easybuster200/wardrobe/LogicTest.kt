@@ -1,5 +1,13 @@
 package io.github.easybuster200.wardrobe
 
+import java.util.zip.ZipInputStream
+import io.github.easybuster200.wardrobe.ui.OutfitPicture
+import io.github.easybuster200.wardrobe.data.toOccasionMask
+import io.github.easybuster200.wardrobe.data.snoozeFrom
+import io.github.easybuster200.wardrobe.data.isBackupDue
+import io.github.easybuster200.wardrobe.data.BackupTimes
+import io.github.easybuster200.wardrobe.data.OutfitFilter
+import io.github.easybuster200.wardrobe.data.Occasion
 import io.github.easybuster200.wardrobe.ui.View
 import io.github.easybuster200.wardrobe.data.refit
 import io.github.easybuster200.wardrobe.data.WardrobeFilter
@@ -165,5 +173,51 @@ class LogicTest {
         assertEquals(fit.toPhoto(100f, 150f).y, zoomed.toPhoto(100f, 150f).y, 0.01f)
         // Never smaller than the screen allows.
         assertEquals(fit.scale, fit.moved(0f, 0f, 0.1f, 0f, 0f, fit.scale, 300f, 400f, 1200f, 1600f).scale, 0f)
+    }
+
+    @Test fun backupKeepsOutfitLabelsAndAcceptsOlderBackupsWithoutThem() {
+        fun read(edit: (String) -> String): Outfit {
+            val bytes = ByteArrayOutputStream()
+            val labelled = Outfit(3, "O", 20, setOf(Occasion.Work).toOccasionMask(), setOf(Season.Autumn).toMask())
+            BackupFormat.write(Snapshot(emptyList(), listOf(labelled), emptyList()), temp.newFolder(), bytes) { _, _ -> }
+            val json = ZipInputStream(ByteArrayInputStream(bytes.toByteArray())).use { it.nextEntry; it.readBytes().decodeToString() }
+            val edited = ByteArrayOutputStream()
+            ZipOutputStream(edited).use { it.putNextEntry(ZipEntry("wardrobe.json")); it.write(edit(json).toByteArray()) }
+            return BackupFormat.read(ByteArrayInputStream(edited.toByteArray()), temp.newFolder()) {}.outfits.single()
+        }
+        assertEquals("Work, Autumn", read { it }.labels)
+        assertEquals("", read { it.replace(Regex(",?\"(occasions|seasons)\":\\d+"), "").replace("{,", "{") }.labels)
+    }
+
+    @Test fun outfitFilterLooksAtLabelsAndClothes() {
+        val outfit = Outfit(1, "Friday", 1, setOf(Occasion.Work, Occasion.GoingOut).toOccasionMask(), setOf(Season.Winter).toMask())
+        fun shows(filter: OutfitFilter) = filter.matches(outfit, listOf(item))
+        assertTrue(shows(OutfitFilter()))
+        assertTrue(shows(OutfitFilter(occasions = setOf(Occasion.Work, Occasion.Sport))))
+        assertFalse(shows(OutfitFilter(occasions = setOf(Occasion.Sport))))
+        assertFalse(shows(OutfitFilter(occasions = setOf(Occasion.Work), seasons = setOf(Season.Summer))))
+        assertTrue(shows(OutfitFilter(query = "friday jumper")))
+        assertTrue(shows(OutfitFilter(query = "going out")))
+        assertFalse(shows(OutfitFilter(query = "friday dress")))
+    }
+
+    @Test fun backupReminderWaitsAMonthAndOnlyForNewThings() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = 1000 * day
+        fun due(added: Long, last: Long = 0, snoozed: Long = 0) =
+            BackupTimes(last, snoozed).isBackupDue(listOf(item.copy(createdAt = added)), emptyList(), now)
+        assertFalse(BackupTimes(0, 0).isBackupDue(emptyList(), emptyList(), now))
+        assertFalse(due(added = now - 29 * day))
+        assertTrue(due(added = now - 31 * day))
+        assertFalse("nothing new", due(added = now - 90 * day, last = now - 60 * day))
+        assertTrue(due(added = now - day, last = now - 60 * day))
+        assertFalse("recent backup", due(added = now - day, last = now - 5 * day))
+        assertFalse("put off", due(added = now - 31 * day, snoozed = snoozeFrom(now - 6 * day)))
+        assertTrue(due(added = now - 31 * day, snoozed = snoozeFrom(now - 8 * day)))
+    }
+
+    @Test fun pictureNamesAreSafe() {
+        assertEquals("Verão  praia.png", OutfitPicture.fileName("Verão / praia?"))
+        assertEquals("Outfit.png", OutfitPicture.fileName("../.."))
     }
 }

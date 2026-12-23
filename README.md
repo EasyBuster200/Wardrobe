@@ -16,8 +16,9 @@ It removes the background from each photo on the phone itself. There is no accou
 - **Add clothes** from the camera or gallery, up to 50 photos at a time. The background is removed for you.
 - **Fix a cutout** by erasing or restoring parts with a brush, or keep the original photo.
 - **Find clothes** by category, colour, season or words in your notes.
-- **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them.
-- **Back up** everything to one zip file, and restore from it.
+- **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them with occasions and seasons to find them by.
+- **Share an outfit** as a picture, or save it to your gallery.
+- **Back up** everything to one zip file, and restore from it. The app reminds you when it has been a month.
 - **Update** from inside the app (version 1.2 and later).
 
 ## Install
@@ -36,7 +37,7 @@ Uninstalling the app deletes them.
 ## Privacy
 
 The app uses the internet only to ask GitHub whether there is a new version, and to download it.
-It collects nothing, and has no ads or tracking.
+Pictures leave the phone only when you share or back them up yourself. The app collects nothing, and has no ads or tracking.
 
 ## Build it yourself
 
