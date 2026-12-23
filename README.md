@@ -1,13 +1,74 @@
 # Wardrobe
 
-A sideloaded Android app (8.0+) that keeps photos of your clothes and the outfits you make from them.
-Your clothes and outfits stay on the phone. The app uses the internet only to look for new versions of itself.
+An Android app for keeping photos of your clothes and putting outfits together from them.
+It removes the background from each photo on the phone itself. There is no account, and your clothes are never uploaded.
 
-- Install: download the APK from this repository's Releases on your phone and open it.
-- Update: the app offers new versions itself (or Settings > Check for updates), from version 1.2 on
-- Releases and signing: [docs/signing.md](docs/signing.md)
-- Design: [design/README.md](design/README.md)
-- Build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK)
+<p>
+  <img src="docs/images/wardrobe.png" width="250" alt="The wardrobe: a grid of clothes with their backgrounds removed, and category filters above">
+  <img src="docs/images/outfit.png" width="250" alt="An outfit canvas with a striped jumper, jeans and a trainer arranged on it">
+  <img src="docs/images/cutout.png" width="250" alt="Fixing a cutout with an erase and restore brush">
+</p>
 
-Background removal uses [U²-Net](https://github.com/xuebinqin/U-2-Net) (small variant, Apache 2.0),
-taken from the [rembg](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) release `u2netp.onnx`.
+*Shown with drawn example clothes.*
+
+## What it does
+
+- **Add clothes** from the camera or gallery, up to 50 photos at a time. The background is removed for you.
+- **Fix a cutout** by erasing or restoring parts with a brush, or keep the original photo.
+- **Find clothes** by category, colour, season or words in your notes.
+- **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them.
+- **Back up** everything to one zip file, and restore from it.
+- **Update** from inside the app (version 1.2 and later).
+
+## Install
+
+You need Android 8.0 or later. The app isn't on Google Play.
+
+1. On your phone, open the [latest release](https://github.com/EasyBuster200/wardrobe/releases/latest) and download the `.apk` file.
+2. Open the file. If Android asks, allow your browser to install apps.
+3. Later versions are offered in the app. You can also look under **Settings > Check for updates**.
+
+To update from a version before 1.2, download the new APK the same way and install it over the old app. Your wardrobe is kept.
+
+Your clothes and outfits exist only on your phone, so export a backup now and then under **Settings > Backup and restore**.
+Uninstalling the app deletes them.
+
+## Privacy
+
+The app uses the internet only to ask GitHub whether there is a new version, and to download it.
+It collects nothing, and has no ads or tracking.
+
+## Build it yourself
+
+You need JDK 17 or later and the Android SDK (platform 36).
+
+```sh
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # no phone or emulator needed
+```
+
+A build of your own is signed with a different key, so it can't be installed over a released version. Uninstall that one first, after exporting a backup.
+If you publish a fork, change `applicationId` and `UPDATE_REPOSITORY` in [`app/build.gradle.kts`](app/build.gradle.kts), so that it looks for updates in your own repository.
+
+It is written in Kotlin with Jetpack Compose. The code is in `app/src/main/java/io/github/easybuster200/wardrobe`:
+
+| Folder | What is in it |
+| --- | --- |
+| `data` | Database, settings, backups and filters |
+| `image` | Reading photos and removing backgrounds |
+| `ui` | Screens |
+| `update` | Finding and installing new versions |
+
+More: [design](design/README.md) and [releases and signing](docs/signing.md).
+
+## Licence
+
+Wardrobe is under the [MIT licence](LICENSE). It includes work by others, under their own licences:
+
+| Work | Used for | Licence |
+| --- | --- | --- |
+| [U²-Net](https://github.com/xuebinqin/U-2-Net), small model, from [rembg](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) | Removing backgrounds | Apache 2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Running that model | MIT |
+| [Material Symbols](https://github.com/google/material-design-icons) | Icons | [Apache 2.0](design/icons/LICENSE) |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | Headings | [OFL 1.1](design/fonts/OFL-bricolage.txt) |
+| [Instrument Sans](https://github.com/Instrument/instrument-sans) | Text | [OFL 1.1](design/fonts/OFL-instrument.txt) |

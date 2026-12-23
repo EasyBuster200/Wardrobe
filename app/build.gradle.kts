@@ -32,7 +32,7 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         // Where the app looks for new versions. Its releases must be readable without signing in.
-        buildConfigField("String", "UPDATE_REPOSITORY", "\"EasyBuster200/Simao-Test\"")
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"EasyBuster200/wardrobe\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
