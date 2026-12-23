@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -291,8 +293,14 @@ private fun FailureCard(
             Text(body, Modifier.padding(bottom = 8.dp))
             val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             Button(primary.second, wide) { Text(primary.first) }
-            OutlinedButton(secondary.second, wide) { Text(secondary.first) }
-            tertiary?.let { (label, action) -> OutlinedButton(action, wide) { Text(label) } }
+            // The usual grey outline disappears on the red card, above all in the dark theme.
+            val ink = MaterialTheme.colorScheme.onErrorContainer
+            listOfNotNull(secondary, tertiary).forEach { (label, action) ->
+                OutlinedButton(
+                    action, wide, colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+                    border = BorderStroke(1.dp, ink.copy(alpha = 0.6f)),
+                ) { Text(label) }
+            }
         }
     }
 }
