@@ -11,7 +11,7 @@ Token names are Material 3 `ColorScheme` roles. Extra tokens go in a `WardrobeCo
 | `surface` | Screen background |
 | `surfaceContainerLow` / `surfaceContainer` / `surfaceContainerHigh` | Sheets / navigation bar, cards, tool bar / dialogs |
 | `onSurface`, `onSurfaceVariant` | Text, secondary text |
-| `primary` | Buttons, FAB, selection frame, progress. Never decoration |
+| `primary` | Buttons, FAB, filter count, selection frame, progress. Never decoration |
 | `secondaryContainer` | Selected chip and navigation item |
 | `error`, `errorContainer` | Destructive confirm, failure cards |
 | `garmentMat` | Behind every garment: tiles, detail, canvas, thumbnails |
@@ -52,6 +52,7 @@ Bricolage Grotesque for `display*`, `headline*`, `titleLarge`. Instrument Sans f
 ## Spacing, shape, elevation
 
 - 4dp base: 4, 8, 12, 16, 24, 32, 48. Screen margin 16, grid gutter 8.
+- Space shows grouping: less inside a group than between groups. A title sits 8 above its chips or swatches, groups are 24 apart. Swatches line up with the margin by their circle, not their touch target.
 - Shape: chips and fields 8, tiles 12, FAB, cards, canvas and large previews 16, sheets and dialogs 28, buttons full.
 - Elevation is mostly tonal (surface containers). Shadow only for the FAB (level 3), a piece being dragged (level 3), sheets and dialogs (Material defaults).
 

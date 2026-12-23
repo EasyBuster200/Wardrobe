@@ -117,19 +117,19 @@ fun CategoryChoice(selected: Long?, onSelect: (Long) -> Unit, adding: Int, onAdd
         leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp)) },
     )
 
-    Text("Category", style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        categories.mains.forEach { CheckChip(it.name, main?.id == it.id) { if (main?.id != it.id) { onSelect(it.id); onAdding(NONE) } } }
-        newChip("New category", NEW_MAIN)
+    Group("Category") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.mains.forEach { CheckChip(it.name, main?.id == it.id) { if (main?.id != it.id) { onSelect(it.id); onAdding(NONE) } } }
+            newChip("New category", NEW_MAIN)
+        }
+        if (adding == NEW_MAIN) {
+            NameFields(
+                "New category", secondLabel = "Its first sub-category", problem = { categories.problemWith(it, null) },
+                onCancel = { onAdding(NONE) }, onSave = { name, sub -> create { repository.addCategory(name, sub) } },
+            )
+        }
     }
-    if (adding == NEW_MAIN) {
-        NameFields(
-            "New category", secondLabel = "Its first sub-category", problem = { categories.problemWith(it, null) },
-            onCancel = { onAdding(NONE) }, onSave = { name, sub -> create { repository.addCategory(name, sub) } },
-        )
-    }
-    if (main != null) {
-        Text("Sub-category", style = MaterialTheme.typography.titleSmall)
+    if (main != null) Group("Sub-category") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.subsOf(main.id).forEach { CheckChip(it.name, selected == it.id) { onSelect(it.id) } }
             newChip("New sub-category", NEW_SUB)

@@ -15,11 +15,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -51,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
@@ -142,7 +148,7 @@ fun GarmentImage(file: File, cutout: Boolean, modifier: Modifier = Modifier, sid
     val state = rememberGarment(file, cutout, side)
     val colors = LocalGarmentColors.current
     // A photo that keeps its background is clipped to the mat's rounded corners.
-    val shaped = if (cutout) modifier else modifier.clip(MaterialTheme.shapes.medium)
+    val shaped = if (cutout) modifier else modifier.clip(LocalMatShape.current)
     Box(shaped, contentAlignment = Alignment.Center) {
         if (state.failed) {
             Icon(painterResource(R.drawable.ic_warning), "Picture can't be read", tint = MaterialTheme.colorScheme.onSurface)
@@ -189,9 +195,30 @@ fun Modifier.sharedGarment(id: Long): Modifier {
     }
 }
 
+/** The corners of the mat a garment lies on, so a photo that fills it is cut to match. */
+private val LocalMatShape = staticCompositionLocalOf<Shape> { RectangleShape }
+
+/** The grey a garment lies on. Tiles use the medium corners, the canvas and large previews the large ones. */
 @Composable
-fun Mat(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.background(LocalGarmentColors.current.mat, MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
+fun Mat(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.large, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalMatShape provides shape) {
+        Box(modifier.background(LocalGarmentColors.current.mat, shape), contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable ColumnScope.() -> Unit,
+) = Card(modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardDefaults.cardColors(containerColor = color), content = content)
+
+/**
+ * A titled group of choices. Chips and swatches bring 8dp of their own above and below, as part of
+ * their touch target. Put 16dp between groups, so each title sits closer to its own choices.
+ */
+@Composable
+fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
         content()
     }
 }
@@ -227,13 +254,13 @@ fun Screen(
 fun EmptyState(title: String, body: String, primary: Pair<String, () -> Unit>?, secondary: Pair<String, () -> Unit>? = null) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(painterResource(R.drawable.ic_checkroom), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        primary?.let { (label, action) -> Button(action, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) } }
+        primary?.let { (label, action) -> Button(action, Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 48.dp)) { Text(label) } }
         secondary?.let { (label, action) -> OutlinedButton(action, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) } }
     }
 }
@@ -291,7 +318,8 @@ fun CategoryFilter(selected: Long?, onSelect: (Long?) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorSwatches(isSelected: (GarmentColor) -> Boolean, role: Role, onClick: (GarmentColor) -> Unit) {
-    FlowRow {
+    // The circles are smaller than their touch targets; this lines them up with the text above.
+    FlowRow(Modifier.offset(x = (-8).dp)) {
         GarmentColor.entries.forEach { swatch ->
             val selected = isSelected(swatch)
             Box(

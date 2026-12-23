@@ -28,6 +28,7 @@ import io.github.easybuster200.wardrobe.image.Images
 import io.github.easybuster200.wardrobe.image.Mask
 import io.github.easybuster200.wardrobe.ui.Box
 import io.github.easybuster200.wardrobe.ui.CanvasMath
+import io.github.easybuster200.wardrobe.ui.nothingFits
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -279,5 +280,11 @@ class LogicTest {
         val broken = old.replace("\"version\":1", "\"version\":2,\"categories\":[{\"id\":1,\"name\":\"Tops\",\"position\":0}]")
             .replace("\"category\":\"Shoes\"", "\"categoryId\":9")
         assertThrows(BadBackupException::class.java) { read(broken) }
+    }
+
+    @Test fun anEmptyResultBlamesOnlyWhatIsInUse() {
+        assertEquals("No clothes fit this search.", nothingFits("clothes", "wool", 0))
+        assertEquals("No shoes fit this filter.", nothingFits("shoes", " ", 1))
+        assertEquals("No outfits fit this search and these filters.", nothingFits("outfits", "wool", 2))
     }
 }

@@ -26,8 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -86,14 +84,12 @@ private fun ItemForm(
     Column(modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            preview()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { preview() }
             CategoryChoice(categoryId, { categoryId = it }, addingCategory) { addingCategory = it }
-            Text("Colour, optional", style = MaterialTheme.typography.titleSmall)
-            ColorSwatches({ it == color }, Role.RadioButton) { color = if (color == it) null else it }
-            Text("Season, optional", style = MaterialTheme.typography.titleSmall)
-            SeasonChips(seasons) { seasons = seasons xor it }
+            Group("Colour, optional") { ColorSwatches({ it == color }, Role.RadioButton) { color = if (color == it) null else it } }
+            Group("Season, optional") { SeasonChips(seasons) { seasons = seasons xor it } }
             OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes, optional") })
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -288,14 +284,15 @@ private fun FailureCard(
     title: String, body: String, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>,
     tertiary: Pair<String, () -> Unit>? = null,
 ) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+    AppCard(color = MaterialTheme.colorScheme.errorContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_error), null)
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body)
-            Button(primary.second, Modifier.fillMaxWidth()) { Text(primary.first) }
-            OutlinedButton(secondary.second, Modifier.fillMaxWidth()) { Text(secondary.first) }
-            tertiary?.let { (label, action) -> OutlinedButton(action, Modifier.fillMaxWidth()) { Text(label) } }
+            Text(body, Modifier.padding(bottom = 8.dp))
+            val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            Button(primary.second, wide) { Text(primary.first) }
+            OutlinedButton(secondary.second, wide) { Text(secondary.first) }
+            tertiary?.let { (label, action) -> OutlinedButton(action, wide) { Text(label) } }
         }
     }
 }
@@ -394,34 +391,41 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit, onOutfit: (Long
         if (item == null) return@Screen
         Column(
             modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Mat(Modifier.fillMaxWidth().height(400.dp).semantics { contentDescription = categories.describe(item) }) {
                 ItemImage(item, Modifier.fillMaxSize().sharedGarment(item.id), 1200)
             }
             if (rememberGarment(repository.file(item.image), item.isCutout, 1200).failed) {
                 Text("This picture can't be read. Change it or delete the item.")
-                Button(onEdit, Modifier.fillMaxWidth()) { Text("Change photo") }
+                Button(onEdit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Change photo") }
             }
-            categories.subOf(item.categoryId)?.let { Fact("Sub-category", it.name) }
-            item.color?.let { Fact("Colour", it.label) }
-            seasonsOf(item.seasons).takeIf { it.isNotEmpty() }?.let { s -> Fact("Season", s.joinToString { it.label }) }
-            if (item.notes.isNotBlank()) Fact("Notes", item.notes)
+            val facts = listOfNotNull(
+                categories.subOf(item.categoryId)?.let { "Sub-category" to it.name },
+                item.color?.let { "Colour" to it.label },
+                seasonsOf(item.seasons).takeIf { it.isNotEmpty() }?.let { s -> "Season" to s.joinToString { it.label } },
+                item.notes.takeIf { it.isNotBlank() }?.let { "Notes" to it },
+            )
+            if (facts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { facts.forEach { (label, value) -> Fact(label, value) } }
+            }
             val byId = remember(items) { items.orEmpty().associateBy { it.id } }
             val piecesOf = remember(pieces) { pieces.groupBy { it.outfitId } }
             val using = outfits.filter { outfit -> piecesOf[outfit.id].orEmpty().any { it.itemId == id } }
-            if (using.isNotEmpty()) {
-                Text("Outfits with this", style = MaterialTheme.typography.titleMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(using, key = { it.id }) { outfit ->
-                        Column(Modifier.width(132.dp).clickable(onClickLabel = "Open") { onOutfit(outfit.id) }) {
-                            OutfitPreview(piecesOf[outfit.id].orEmpty(), byId, Modifier.fillMaxWidth())
-                            Text(outfit.name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (using.isNotEmpty()) {
+                    Text("Outfits with this", style = MaterialTheme.typography.titleMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(using, key = { it.id }) { outfit ->
+                            Column(Modifier.width(132.dp).clickable(onClickLabel = "Open") { onOutfit(outfit.id) }) {
+                                OutfitPreview(piecesOf[outfit.id].orEmpty(), byId, Modifier.fillMaxWidth())
+                                Text(outfit.name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
+                OutlinedButton(onNewOutfit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New outfit with this") }
             }
-            OutlinedButton(onNewOutfit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New outfit with this") }
         }
     }
 

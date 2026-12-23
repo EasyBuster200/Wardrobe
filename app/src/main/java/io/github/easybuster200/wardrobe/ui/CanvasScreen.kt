@@ -196,12 +196,10 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
             onDismissRequest = { naming = false },
             title = { Text("Save outfit") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
-                    Text("Occasion, optional", style = MaterialTheme.typography.titleSmall)
-                    OccasionChips(occasions) { occasions = occasions xor it }
-                    Text("Season, optional", style = MaterialTheme.typography.titleSmall)
-                    SeasonChips(seasons) { seasons = seasons xor it }
+                    Group("Occasion, optional") { OccasionChips(occasions) { occasions = occasions xor it } }
+                    Group("Season, optional") { SeasonChips(seasons) { seasons = seasons xor it } }
                 }
             },
             confirmButton = {
@@ -227,7 +225,7 @@ fun CanvasScreen(id: Long, firstItem: Long, onBack: () -> Unit, model: CanvasVie
 @Composable
 private fun StripTile(item: Item, modifier: Modifier, onClick: () -> Unit) {
     val description = LocalCategories.current.describe(item)
-    Mat(modifier.semantics { contentDescription = description }.clickable(onClickLabel = "Add to outfit", onClick = onClick)) {
+    Mat(modifier.semantics { contentDescription = description }.clickable(onClickLabel = "Add to outfit", onClick = onClick), MaterialTheme.shapes.medium) {
         ItemImage(item, Modifier.fillMaxSize(), 240)
     }
 }
