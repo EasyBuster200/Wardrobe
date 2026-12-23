@@ -94,7 +94,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | --- | --- | --- | --- | --- |
 | Wardrobe | Chips, grid, FAB | "No clothes yet", take photo or choose from gallery. Empty filter: "No shoes yet" and Add clothes | Bare mat tiles until thumbnails decode; no spinner | Unreadable image: tile with warning icon, tap to replace or delete |
 | Add | Bottom sheet: camera, gallery | | "Removing the background", progress, Keep original photo | Failure card, Retake or Use photo. Storage full: "Not enough space to save. Free some and try again." keeps the form |
-| Item details | Preview, category (required), colour, season, notes, Save | | | Save disabled until a category is picked |
+| Item details | Preview, category and sub-category (required, new ones can be made on the spot), colour, season, notes, Save | | | Save disabled until a sub-category is picked, and while a new name is typed but not added |
 | Adding several | "Item 2 of 12", Skip, Save and next. The next two photos are prepared in the background | | | As Add. Closing asks "Stop adding?" |
 | Fix cutout | Photo with erased parts as a 25% ghost, Erase or Restore, brush size, undo, two-finger zoom, Done | | Progress circle | "Nothing is left. Restore part of the garment first." Leaving with changes: "Discard changes?" |
 | Search and filter | Search and Filter icons on Wardrobe. Search looks in category, colour and notes, ignoring accents. Filter sheet: colours and seasons, several of each, with a live count | "Nothing matches", Show all clothes | | |
@@ -102,6 +102,8 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Finding outfits | Search and Filter as on Wardrobe. Words also match the clothes in the outfit, and stay when switching tabs. Filter sheet: occasions and seasons | "Nothing matches", Show all outfits | | |
 | Outfits with this | On Item: a row of its outfits, then New outfit with this, which opens the canvas with the piece on it | Only the button | | |
 | Outfit picture | Share picture or Save picture in an outfit's menu. 1080 x 1440 PNG on the light mat. Saving needs Android 10 | | | "Couldn't make the picture. Try again." |
+| Category filter | A row of categories. Choosing one replaces the row by an arrow chip with its name (back to all), All, and its sub-categories. One choice at a time. The phone's Back button leads back too. The same in the outfit canvas's clothes sheet | "No boots yet" | | |
+| Categories | From Settings. Rows with counts; the menu has Rename, Move up, Move down, Delete. Tapping a category opens its sub-categories | | | Deleting one with clothes asks where to move them. The last one can't be deleted |
 | Update | Over Wardrobe, Outfits and Settings only. "Update available", Later or Update. "Allow updates" first if Android needs it. Then Android's install screen. Later asks again after a day | Settings: "You have the latest version" | Download progress with Cancel | "Update not installed" with the reason: Later, Try again or Open release page. The daily check fails silently |
 | Item | Large cutout, facts, edit, delete | | | Delete dialog names the outfits that lose it |
 | Outfit canvas | Canvas, tool bar, wardrobe strip | Hint on canvas: "Tap clothes below to add them" | | Leaving with changes: "Discard changes?" |

@@ -1,10 +1,5 @@
 package io.github.easybuster200.wardrobe.data
 
-enum class Category(val label: String) {
-    Tops("Tops"), Bottoms("Bottoms"), Dresses("Dresses"),
-    Outerwear("Outerwear"), Shoes("Shoes"), Accessories("Accessories")
-}
-
 enum class Season(val label: String) { Spring("Spring"), Summer("Summer"), Autumn("Autumn"), Winter("Winter") }
 
 /** What an outfit is for. New ones go at the end, because outfits store their position. */

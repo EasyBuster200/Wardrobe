@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.easybuster200.wardrobe.R
-import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.Crop
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
@@ -69,7 +68,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 
-private class Details(val category: Category?, val color: GarmentColor?, val seasons: Int, val notes: String)
+private class Details(val categoryId: Long?, val color: GarmentColor?, val seasons: Int, val notes: String)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,7 +76,9 @@ private fun ItemForm(
     initial: Details, saveLabel: String, saving: Boolean, error: String?,
     onSave: (Details) -> Unit, modifier: Modifier, preview: @Composable () -> Unit,
 ) {
-    var category by rememberSaveable { mutableStateOf(initial.category) }
+    var categoryId by rememberSaveable { mutableStateOf(initial.categoryId) }
+    var addingCategory by rememberSaveable { mutableIntStateOf(NONE) }
+    val categories = LocalCategories.current
     var color by rememberSaveable { mutableStateOf(initial.color) }
     var seasons by rememberSaveable { mutableIntStateOf(initial.seasons) }
     var notes by rememberSaveable { mutableStateOf(initial.notes) }
@@ -88,10 +89,7 @@ private fun ItemForm(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             preview()
-            Text("Category", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Category.entries.forEach { CheckChip(it.label, category == it) { category = it } }
-            }
+            CategoryChoice(categoryId, { categoryId = it }, addingCategory) { addingCategory = it }
             Text("Colour, optional", style = MaterialTheme.typography.titleSmall)
             ColorSwatches({ it == color }, Role.RadioButton) { color = if (color == it) null else it }
             Text("Season, optional", style = MaterialTheme.typography.titleSmall)
@@ -100,8 +98,9 @@ private fun ItemForm(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         Button(
-            onClick = { onSave(Details(category, color, seasons, notes)) },
-            enabled = category != null && !saving,
+            onClick = { onSave(Details(categoryId, color, seasons, notes)) },
+            // A new category that is typed but not added yet would otherwise be lost without a word.
+            enabled = categories.subOf(categoryId) != null && addingCategory == NONE && !saving,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 48.dp),
         ) { Text(saveLabel) }
     }
@@ -162,7 +161,7 @@ fun AddScreen(uris: List<Uri>, onBack: () -> Unit, model: PictureViewModel = vie
                         error = null
                         scope.launch {
                             try {
-                                repository.addItem(ready.picture, details.category!!, details.color, details.seasons, details.notes)
+                                repository.addItem(ready.picture, details.categoryId!!, details.color, details.seasons, details.notes)
                                 next()
                             } catch (e: CancellationException) {
                                 throw e
@@ -319,7 +318,7 @@ fun EditScreen(id: Long, onBack: () -> Unit, model: PictureViewModel = viewModel
             // Null while the item keeps the picture it has.
             val draft = model.drafts[0]
             ItemForm(
-                initial = Details(item.category, item.color, item.seasons, item.notes),
+                initial = Details(item.categoryId, item.color, item.seasons, item.notes),
                 saveLabel = "Save changes", saving = saving || (draft != null && draft !is Draft.Ready), error = error, modifier = modifier,
                 onSave = {
                     saving = true
@@ -327,7 +326,7 @@ fun EditScreen(id: Long, onBack: () -> Unit, model: PictureViewModel = viewModel
                     scope.launch {
                         try {
                             repository.updateItem(
-                                item.copy(category = it.category!!, color = it.color, seasons = it.seasons, notes = it.notes),
+                                item.copy(categoryId = it.categoryId!!, color = it.color, seasons = it.seasons, notes = it.notes),
                                 (model.drafts[0] as? Draft.Ready)?.picture,
                             )
                             onBack()
@@ -372,6 +371,7 @@ fun EditScreen(id: Long, onBack: () -> Unit, model: PictureViewModel = viewModel
 
 @Composable
 fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit, onOutfit: (Long) -> Unit, onNewOutfit: () -> Unit) {
+    val categories = LocalCategories.current
     val repository = repository()
     val scope = rememberCoroutineScope()
     val items by repository.items.collectAsState(initial = null)
@@ -381,7 +381,7 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit, onOutfit: (Long
     val item = items?.firstOrNull { it.id == id }
 
     Screen(
-        item?.category?.label.orEmpty(), onBack,
+        categories.mainOf(item?.categoryId)?.name.orEmpty(), onBack,
         actions = {
             if (item != null) {
                 IconButton(onEdit) { Icon(painterResource(R.drawable.ic_edit), "Edit") }
@@ -396,13 +396,14 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit, onOutfit: (Long
             modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Mat(Modifier.fillMaxWidth().height(400.dp).semantics { contentDescription = item.description }) {
+            Mat(Modifier.fillMaxWidth().height(400.dp).semantics { contentDescription = categories.describe(item) }) {
                 ItemImage(item, Modifier.fillMaxSize().sharedGarment(item.id), 1200)
             }
             if (rememberGarment(repository.file(item.image), item.isCutout, 1200).failed) {
                 Text("This picture can't be read. Change it or delete the item.")
                 Button(onEdit, Modifier.fillMaxWidth()) { Text("Change photo") }
             }
+            categories.subOf(item.categoryId)?.let { Fact("Sub-category", it.name) }
             item.color?.let { Fact("Colour", it.label) }
             seasonsOf(item.seasons).takeIf { it.isNotEmpty() }?.let { s -> Fact("Season", s.joinToString { it.label }) }
             if (item.notes.isNotBlank()) Fact("Notes", item.notes)

@@ -31,7 +31,10 @@ import io.github.easybuster200.wardrobe.ui.ItemScreen
 import io.github.easybuster200.wardrobe.ui.LocalNavVisibility
 import io.github.easybuster200.wardrobe.ui.LocalSharedTransition
 import io.github.easybuster200.wardrobe.ui.SettingsScreen
+import io.github.easybuster200.wardrobe.ui.CategoriesScreen
+import io.github.easybuster200.wardrobe.ui.LocalCategories
 import io.github.easybuster200.wardrobe.ui.UpdateDialog
+import io.github.easybuster200.wardrobe.ui.repository
 import io.github.easybuster200.wardrobe.ui.WardrobeTheme
 
 class MainActivity : ComponentActivity() {
@@ -78,12 +81,15 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Navigation() {
+    val repository = repository()
+    // Every screen needs them, so wait for the database; it answers at once.
+    val categories = repository.categories.collectAsState(initial = null).value ?: return
     val nav = rememberNavController()
     // Ignores a second tap while the screen is already on its way out.
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
     val id = listOf(navArgument("id") { type = NavType.LongType })
     SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransition provides this) {
+        CompositionLocalProvider(LocalSharedTransition provides this, LocalCategories provides categories) {
             NavHost(nav, startDestination = "home") {
                 composable("home") {
                     CompositionLocalProvider(LocalNavVisibility provides this) {
@@ -112,7 +118,9 @@ private fun Navigation() {
                 composable("outfit/{id}?item={item}", id + navArgument("item") { type = NavType.LongType; defaultValue = 0L }) {
                     CanvasScreen(it.arguments!!.getLong("id"), it.arguments!!.getLong("item"), back)
                 }
-                composable("settings") { SettingsScreen(back, onBackup = { nav.navigate("backup") }) }
+                composable("settings") { SettingsScreen(back, onCategories = { nav.navigate("categories") }, onBackup = { nav.navigate("backup") }) }
+                composable("categories") { CategoriesScreen(null, back, onOpen = { nav.navigate("categories/$it") }) }
+                composable("categories/{id}", id) { CategoriesScreen(it.arguments!!.getLong("id"), back, onOpen = {}) }
                 composable("backup") { BackupScreen(back) }
             }
         }

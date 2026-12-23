@@ -14,7 +14,8 @@ import io.github.easybuster200.wardrobe.data.WardrobeFilter
 import io.github.easybuster200.wardrobe.data.BackupFormat
 import io.github.easybuster200.wardrobe.data.BadBackupException
 import io.github.easybuster200.wardrobe.data.Crop
-import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.Categories
+import io.github.easybuster200.wardrobe.data.STARTING_CATEGORIES
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Outfit
@@ -30,6 +31,7 @@ import io.github.easybuster200.wardrobe.ui.CanvasMath
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -44,11 +46,13 @@ import java.util.zip.ZipOutputStream
 class LogicTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private val item = Item(1, "a.png", true, "a.jpg", Category.Tops, GarmentColor.Brown, 5, "wool \"jumper\"", 10)
+    private val item = Item(1, "a.png", true, "a.jpg", startingId("Tops", "Jumpers"), GarmentColor.Brown, 5, "wool \"jumper\"", 10)
+    private val starting = Categories(STARTING_CATEGORIES)
     private val snapshot = Snapshot(
         listOf(item, item.copy(id = 2, image = "b.jpg", photo = "b.jpg", isCutout = false, color = null)),
         listOf(Outfit(3, "Outfit 1", 20)),
         listOf(Piece(outfitId = 3, itemId = 1, x = 0.5f, y = 0.25f, width = 0.4f, rotation = 15f, z = 0)),
+        STARTING_CATEGORIES,
     )
 
     @Test fun backupRoundTrips() {
@@ -121,7 +125,7 @@ class LogicTest {
             val source = temp.newFolder()
             listOf("a.png", "a.jpg").forEach { source.resolve(it).writeText(it) }
             val bytes = ByteArrayOutputStream()
-            BackupFormat.write(Snapshot(listOf(item.copy(cropLeft = crop, cropTop = crop)), emptyList(), emptyList()), source, bytes) { _, _ -> }
+            BackupFormat.write(Snapshot(listOf(item.copy(cropLeft = crop, cropTop = crop)), emptyList(), emptyList(), STARTING_CATEGORIES), source, bytes) { _, _ -> }
             return BackupFormat.read(ByteArrayInputStream(bytes.toByteArray()), temp.newFolder()) {}.items.single()
         }
         assertEquals(12, roundTrip(12).cropLeft)
@@ -130,9 +134,9 @@ class LogicTest {
     }
 
     @Test fun filterCombinesChoices() {
-        fun shows(filter: WardrobeFilter) = filter.matches(item) // Brown tops for spring and autumn, wool "jumper"
+        fun shows(filter: WardrobeFilter) = filter.matches(item, starting) // Brown tops for spring and autumn, wool "jumper"
         assertTrue(shows(WardrobeFilter()))
-        assertFalse(shows(WardrobeFilter(category = Category.Shoes)))
+        assertFalse(shows(WardrobeFilter(categoryId = STARTING_CATEGORIES.single { it.name == "Shoes" }.id)))
         assertTrue(shows(WardrobeFilter(colors = setOf(GarmentColor.Red, GarmentColor.Brown))))
         assertFalse(shows(WardrobeFilter(colors = setOf(GarmentColor.Red))))
         assertTrue(shows(WardrobeFilter(seasons = setOf(Season.Spring, Season.Summer))))
@@ -142,9 +146,9 @@ class LogicTest {
 
     @Test fun searchIgnoresCaseAccentsAndWordOrder() {
         val shirt = item.copy(notes = "Camisa de Algodão")
-        assertTrue(WardrobeFilter(query = " algodao CAMISA ").matches(shirt))
-        assertTrue(WardrobeFilter(query = "brown top").matches(shirt))
-        assertFalse(WardrobeFilter(query = "camisa seda").matches(shirt))
+        assertTrue(WardrobeFilter(query = " algodao CAMISA ").matches(shirt, starting))
+        assertTrue(WardrobeFilter(query = "brown top").matches(shirt, starting))
+        assertFalse(WardrobeFilter(query = "camisa seda").matches(shirt, starting))
         assertFalse(WardrobeFilter(query = "  ").isNarrowed)
     }
 
@@ -179,7 +183,7 @@ class LogicTest {
         fun read(edit: (String) -> String): Outfit {
             val bytes = ByteArrayOutputStream()
             val labelled = Outfit(3, "O", 20, setOf(Occasion.Work).toOccasionMask(), setOf(Season.Autumn).toMask())
-            BackupFormat.write(Snapshot(emptyList(), listOf(labelled), emptyList()), temp.newFolder(), bytes) { _, _ -> }
+            BackupFormat.write(Snapshot(emptyList(), listOf(labelled), emptyList(), STARTING_CATEGORIES), temp.newFolder(), bytes) { _, _ -> }
             val json = ZipInputStream(ByteArrayInputStream(bytes.toByteArray())).use { it.nextEntry; it.readBytes().decodeToString() }
             val edited = ByteArrayOutputStream()
             ZipOutputStream(edited).use { it.putNextEntry(ZipEntry("wardrobe.json")); it.write(edit(json).toByteArray()) }
@@ -191,7 +195,7 @@ class LogicTest {
 
     @Test fun outfitFilterLooksAtLabelsAndClothes() {
         val outfit = Outfit(1, "Friday", 1, setOf(Occasion.Work, Occasion.GoingOut).toOccasionMask(), setOf(Season.Winter).toMask())
-        fun shows(filter: OutfitFilter) = filter.matches(outfit, listOf(item))
+        fun shows(filter: OutfitFilter) = filter.matches(outfit, listOf(item), starting)
         assertTrue(shows(OutfitFilter()))
         assertTrue(shows(OutfitFilter(occasions = setOf(Occasion.Work, Occasion.Sport))))
         assertFalse(shows(OutfitFilter(occasions = setOf(Occasion.Sport))))
@@ -219,5 +223,61 @@ class LogicTest {
     @Test fun pictureNamesAreSafe() {
         assertEquals("Verão  praia.png", OutfitPicture.fileName("Verão / praia?"))
         assertEquals("Outfit.png", OutfitPicture.fileName("../.."))
+    }
+
+    /** The list agreed with the owner of the app. */
+    @Test fun aNewWardrobeStartsWithTheAgreedCategories() = assertEquals(
+        """
+        Tops: T-shirts, Long sleeves, Shirts, Polos, Tank tops, Jumpers, Hoodies
+        Bottoms: Jeans, Trousers, Shorts, Skirts, Leggings, Joggers
+        Dresses: Short dresses, Long dresses, Jumpsuits
+        Outerwear: Jackets, Coats, Blazers, Raincoats, Gilets
+        Shoes: Trainers, Boots, Sandals, Formal shoes, Heels
+        Accessories: Bags, Belts, Hats, Scarves, Watches, Sunglasses, Jewellery
+        """.trimIndent(),
+        starting.mains.joinToString("\n") { main -> "${main.name}: ${starting.subsOf(main.id).joinToString { it.name }}" },
+    )
+
+    @Test fun filtersByCategoryOrSubCategory() {
+        val tops = starting.mains.first().id
+        fun shows(id: Long, of: Item = item) = WardrobeFilter(categoryId = id).matches(of, starting)
+        assertTrue(shows(tops))
+        assertTrue(shows(startingId("Tops", "Jumpers")))
+        assertFalse(shows(startingId("Tops", "Hoodies")))
+        // From before sub-categories existed.
+        val old = item.copy(categoryId = tops)
+        assertTrue(shows(tops, old))
+        assertFalse(shows(startingId("Tops", "Jumpers"), old))
+        assertEquals("Tops, brown, wool \"jumper\"", starting.describe(old))
+        assertEquals("Tops, Jumpers, brown, wool \"jumper\"", starting.describe(item))
+    }
+
+    @Test fun categoryNamesMustBeNewWhereTheyAre() {
+        val tops = starting.mains.first()
+        assertNull(starting.problemWith("Swimwear", null))
+        assertEquals("Enter a name.", starting.problemWith("  ", null))
+        assertEquals("There is already one called TOPS.", starting.problemWith(" TOPS ", null))
+        assertNull("renaming to itself", starting.problemWith("tops", null, except = tops.id))
+        assertNull("same name elsewhere", starting.problemWith("Boots", tops.id))
+        assertNotNull(starting.problemWith("hoodies", tops.id))
+    }
+
+    @Test fun readsBackupsFromBeforeCategoriesCouldChange() {
+        val old = """{"version":1,"items":[{"id":1,"image":"a.jpg","isCutout":false,"photo":"a.jpg","category":"Shoes","seasons":0,"notes":"","createdAt":1}],"outfits":[],"pieces":[]}"""
+        fun read(json: String): Snapshot {
+            val bytes = ByteArrayOutputStream()
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("wardrobe.json")); zip.write(json.toByteArray())
+                zip.putNextEntry(ZipEntry("images/a.jpg")); zip.write(1)
+            }
+            return BackupFormat.read(ByteArrayInputStream(bytes.toByteArray()), temp.newFolder()) {}
+        }
+        val restored = read(old)
+        assertEquals(STARTING_CATEGORIES, restored.categories)
+        assertEquals("Shoes", starting[restored.items.single().categoryId]!!.name)
+        // An item in a category that isn't there would break the wardrobe, so the file is refused.
+        val broken = old.replace("\"version\":1", "\"version\":2,\"categories\":[{\"id\":1,\"name\":\"Tops\",\"position\":0}]")
+            .replace("\"category\":\"Shoes\"", "\"categoryId\":9")
+        assertThrows(BadBackupException::class.java) { read(broken) }
     }
 }

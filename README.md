@@ -15,6 +15,7 @@ It removes the background from each photo on the phone itself. There is no accou
 
 - **Add clothes** from the camera or gallery, up to 50 photos at a time. The background is removed for you.
 - **Fix a cutout** by erasing or restoring parts with a brush, or keep the original photo.
+- **Sort clothes** into categories and sub-categories, and change those to suit your wardrobe.
 - **Find clothes** by category, colour, season or words in your notes.
 - **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them with occasions and seasons to find them by.
 - **Share an outfit** as a picture, or save it to your gallery.

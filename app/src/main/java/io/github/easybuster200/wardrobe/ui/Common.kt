@@ -26,6 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -39,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -61,7 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.easybuster200.wardrobe.R
 import io.github.easybuster200.wardrobe.WardrobeApp
-import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.Categories
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.data.Occasion
@@ -246,16 +251,38 @@ fun CheckChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** The categories in use, for every screen. */
+val LocalCategories = staticCompositionLocalOf { Categories(emptyList()) }
+
+/**
+ * Chooses which clothes to show. The row starts with the categories; choosing one replaces them by
+ * its sub-categories, after an arrow that leads back. [selected] is either kind, or null for all.
+ */
 @Composable
-fun CategoryFilter(selected: Category?, onSelect: (Category?) -> Unit) {
-    androidx.compose.foundation.lazy.LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item { CheckChip("All", selected == null) { onSelect(null) } }
-        items(Category.entries.size) {
-            val category = Category.entries[it]
-            CheckChip(category.label, selected == category) { onSelect(category) }
+fun CategoryFilter(selected: Long?, onSelect: (Long?) -> Unit) {
+    val categories = LocalCategories.current
+    val main = categories.mainOf(selected)
+    key(main?.id) { // Each row starts scrolled to its beginning.
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (main == null) {
+                item { CheckChip("All", true) { onSelect(null) } }
+                items(categories.mains, key = { it.id }) { CheckChip(it.name, false) { onSelect(it.id) } }
+            } else {
+                item {
+                    AssistChip(
+                        onClick = { onSelect(null) },
+                        label = { Text(main.name) },
+                        modifier = Modifier.semantics { contentDescription = "${main.name}, back to all categories" },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_back), null, Modifier.size(18.dp)) },
+                    )
+                }
+                item { CheckChip("All", selected == main.id) { onSelect(main.id) } }
+                items(categories.subsOf(main.id), key = { it.id }) { CheckChip(it.name, selected == it.id) { onSelect(it.id) } }
+            }
         }
     }
 }

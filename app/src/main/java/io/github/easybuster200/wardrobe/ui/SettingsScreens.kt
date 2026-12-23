@@ -48,7 +48,7 @@ import io.github.easybuster200.wardrobe.update.UpdateState
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onBackup: () -> Unit) {
     val repository = repository()
     val updater = updater()
     val scope = rememberCoroutineScope()
@@ -69,6 +69,14 @@ fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit) {
                         Text(choice.label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
+            }
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onCategories).heightIn(min = 56.dp).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_checkroom), null)
+                Text("Categories", style = MaterialTheme.typography.bodyLarge)
             }
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onBackup).heightIn(min = 56.dp).padding(16.dp),

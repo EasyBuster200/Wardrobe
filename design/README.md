@@ -40,6 +40,7 @@ Confirmed by the user:
 - Added in 1.1: several photos in one go, fixing a cutout by hand, changing an item's photo, and finding clothes by colour, season and words.
 - Added in 1.2: updates from inside the app.
 - Added in 1.3: occasions and seasons for outfits, outfit pictures, outfits per item, a backup reminder, and keeping unfinished outfits.
+- Added in 1.4: sub-categories, and categories you can change. Every item needs a sub-category, and every category has at least one.
 - Out of scope: accounts and sync. Ideas for later are in [future features](../docs/future-features.md).
 
 ## Background removal
