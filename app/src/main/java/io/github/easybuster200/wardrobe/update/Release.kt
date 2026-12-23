@@ -2,8 +2,8 @@ package io.github.easybuster200.wardrobe.update
 
 import org.json.JSONObject
 
-/** A published version of the app. [sha256] is null if GitHub didn't give one. */
-data class Release(val version: String, val url: String, val size: Long, val sha256: String?) {
+/** A published version of the app. [url] downloads its APK. */
+data class Release(val version: String, val url: String, val size: Long) {
     fun isNewerThan(installed: String): Boolean {
         val a = numbers(version) ?: return false
         val b = numbers(installed) ?: return false
@@ -23,10 +23,7 @@ data class Release(val version: String, val url: String, val size: Long, val sha
             val assets = release.getJSONArray("assets")
             val apk = (0 until assets.length()).map(assets::getJSONObject).firstOrNull { it.getString("name").endsWith(".apk") }
                 ?: return null
-            return Release(
-                version, apk.getString("browser_download_url"), apk.getLong("size"),
-                apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
-            )
+            return Release(version, apk.getString("browser_download_url"), apk.getLong("size"))
         }
 
         private fun numbers(version: String): List<Int>? = version.split(".").map { it.toIntOrNull() ?: return null }

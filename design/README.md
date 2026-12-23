@@ -32,7 +32,7 @@ Confirmed by the user:
 ## App plan (confirmed)
 
 - Native Android in Kotlin and Jetpack Compose, Android 8+, sideloaded. One user per phone.
-- All data stays on the phone: Room database, images in private app storage. The internet is used only to check for and download app updates.
+- All data stays on the phone: Room database, images in private app storage. The internet is used only to check for app updates. The app must not ask for permission to install packages: Play Protect then blocks it as harmful.
 - Add clothes from the system camera or gallery. The background is removed on the phone, with the original photo kept as a fallback. Category is required; colour, season and notes are optional.
 - Wardrobe: photo grid filtered by category; edit and delete, with a warning if the item is in an outfit.
 - Outfits: free canvas to drag, resize, rotate and layer pieces, then name and save; reopen, edit, duplicate or delete.

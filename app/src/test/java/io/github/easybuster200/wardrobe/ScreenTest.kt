@@ -44,7 +44,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
@@ -242,7 +241,7 @@ class ScreenTest {
 
     @Test fun offersAnUpdateOverTheWardrobeAndAnswersInSettings() {
         fun show(state: UpdateState) = compose.runOnUiThread { app.updater.state = state }
-        val release = Release("9.0.0", "", 47_000_000, null)
+        val release = Release("9.0.0", "https://example.com/wardrobe.apk", 47_000_000)
         await("No clothes yet")
         show(UpdateState.Available(release))
         await("Update available")
@@ -250,18 +249,12 @@ class ScreenTest {
         tap("Later")
         compose.waitUntilDoesNotExist(hasText("Update available"), 10_000)
 
-        show(UpdateState.Downloading(release, 0.4f))
-        await("Downloading the update")
-        shot("update-downloading")
-        tap("Cancel")
-        compose.waitUntilDoesNotExist(hasText("Downloading the update"), 10_000)
-
-        // Android's own question opens by itself, once.
-        show(UpdateState.Confirm(release, Intent("confirm")))
-        await("Ready to install")
-        assertEquals("confirm", shadowOf(compose.activity).nextStartedActivity.action)
-        assertNull(shadowOf(compose.activity).nextStartedActivity)
-        tap("Later")
+        show(UpdateState.Available(release))
+        await("Download")
+        tap("Download")
+        val opened = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW to release.url, opened.action to opened.dataString)
+        compose.waitUntilDoesNotExist(hasText("Update available"), 10_000)
 
         compose.onNodeWithContentDescription("Settings").performClick()
         await("Check for updates")

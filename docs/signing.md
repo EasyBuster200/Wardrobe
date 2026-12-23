@@ -49,7 +49,7 @@ The APK appears under **Releases**.
 
 ## Later releases
 
-Raise `VERSION_NAME` in `version.properties` and push to `main`. Phones with version 1.2 or later offer the update themselves.
+Raise `VERSION_NAME` in `version.properties` and push to `main`. Phones with version 1.2 or later tell their owner about the update.
 
 The app reads the releases of the repository named by `UPDATE_REPOSITORY` in `app/build.gradle.kts`, without
 signing in. **That repository must be public**, or phones will never see an update.

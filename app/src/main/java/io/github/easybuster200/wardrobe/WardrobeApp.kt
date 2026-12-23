@@ -11,10 +11,5 @@ import kotlinx.coroutines.SupervisorJob
 class WardrobeApp : Application() {
     val repository by lazy { Repository(this) }
     val segmenter by lazy { Segmenter(this) }
-    val updater by lazy { Updater(this, repository, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
-
-    override fun onCreate() {
-        super.onCreate()
-        updater.removeLeftovers()
-    }
+    val updater by lazy { Updater(repository, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
 }
