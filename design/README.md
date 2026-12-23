@@ -27,9 +27,20 @@ Confirmed by the user:
 | Surfaces | Studio (pure grey) |
 | Theme | Follows the phone, with a switch in Settings |
 | Outfit building | Free canvas |
+| Background removal | Segmentation model bundled in the APK |
 
-The rest of the app plan these screens follow has not yet been confirmed.
+## App plan (confirmed)
 
-## To settle before building
+- Native Android in Kotlin and Jetpack Compose, Android 8+, sideloaded. One user per phone.
+- All data stays on the phone: Room database, images in private app storage, no internet permission.
+- Add clothes from the system camera or gallery. The background is removed on the phone, with the original photo kept as a fallback. Category is required; colour, season and notes are optional.
+- Wardrobe: photo grid filtered by category; edit and delete, with a warning if the item is in an outfit.
+- Outfits: free canvas to drag, resize, rotate and layer pieces, then name and save; reopen, edit, duplicate or delete.
+- Backup: export everything to one zip and restore from it.
+- Out of scope: accounts, sync, suggestions, wear calendar, sharing.
 
-ML Kit's Subject Segmentation appears to ship only as a model that Google Play services downloads on first use ([docs](https://developers.google.com/ml-kit/vision/subject-segmentation/android), [installation paths](https://developers.google.com/ml-kit/tips/installation-paths)). A sideloaded offline app would then need Google Play services and one moment of connectivity. To be offline from the first launch, bundle a segmentation model in the APK instead and test its quality on real clothes. The screens are the same either way.
+## Background removal
+
+The model ships inside the APK, so it works offline from the first launch and does not rely on Google Play services. (ML Kit's Subject Segmentation was set aside because it appears to [download its model on first use](https://developers.google.com/ml-kit/vision/subject-segmentation/android).)
+
+Still to do at the start of the build: pick the model by testing candidates on photos of real clothes, including white and black items. Check each for cutout quality, time per photo on the target phone, APK size and a licence that allows bundling. A small salient-object model such as U²-Net's lightweight variant is a reasonable first candidate. The screens are the same whichever model is chosen.
