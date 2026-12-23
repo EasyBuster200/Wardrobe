@@ -95,6 +95,9 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Wardrobe | Chips, grid, FAB | "No clothes yet", take photo or choose from gallery. Empty filter: "No shoes yet" and Add clothes | Bare mat tiles until thumbnails decode; no spinner | Unreadable image: tile with warning icon, tap to replace or delete |
 | Add | Bottom sheet: camera, gallery | | "Removing the background", progress, Keep original photo | Failure card, Retake or Use photo. Storage full: "Not enough space to save. Free some and try again." keeps the form |
 | Item details | Preview, category (required), colour, season, notes, Save | | | Save disabled until a category is picked |
+| Adding several | "Item 2 of 12", Skip, Save and next. The next two photos are prepared in the background | | | As Add. Closing asks "Stop adding?" |
+| Fix cutout | Photo with erased parts as a 25% ghost, Erase or Restore, brush size, undo, two-finger zoom, Done | | Progress circle | "Nothing is left. Restore part of the garment first." Leaving with changes: "Discard changes?" |
+| Search and filter | Search and Filter icons on Wardrobe. Search looks in category, colour and notes, ignoring accents. Filter sheet: colours and seasons, several of each, with a live count | "Nothing matches", Show all clothes | | |
 | Item | Large cutout, facts, edit, delete | | | Delete dialog names the outfits that lose it |
 | Outfit canvas | Canvas, tool bar, wardrobe strip | Hint on canvas: "Tap clothes below to add them" | | Leaving with changes: "Discard changes?" |
 | Outfits | Grid, New outfit | "No outfits yet". With no clothes either, button reads Add clothes | As Wardrobe | |
@@ -103,7 +106,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 
 Restore always confirms with counts from both sides. Restore must be all-or-nothing so the error text stays true. After export: snackbar "Backup saved".
 
-The preview draws the main states. Empty filter, unreadable image, storage full, canvas hint, discard dialog and export failure are specified here only.
+The preview draws the main states. The screens added in 1.1, empty filter, unreadable image, storage full, canvas hint, discard dialog and export failure are specified here only.
 
 ### Outfit canvas
 
@@ -111,6 +114,7 @@ The preview draws the main states. Empty filter, unreadable image, storage full,
 - Tap in the strip adds a piece at the centre, on top. The "+" opens the full wardrobe with category filter.
 - Drag to move; pinch to resize and rotate; corner handles (16dp visible, 48dp target) resize.
 - Tool bar acts on the selected piece: forward, back, smaller, larger, rotate 15 degrees, remove.
+- When a cutout is cropped differently, its pieces are moved and resized so the garment stays where it was.
 - Save asks for a name, pre-filled "Outfit 1".
 
 ## Accessibility
@@ -119,6 +123,7 @@ The preview draws the main states. Empty filter, unreadable image, storage full,
 - Touch targets at least 48dp, including chips (32dp visual) and handles.
 - Garments are announced by category, colour and notes, for example "Tops, brown, wool jumper".
 - Canvas pieces expose TalkBack custom actions: move left, right, up, down, and every tool bar action.
+- Painting on a cutout needs sight and touch. Retaking the photo and keeping the original are the alternatives.
 - No meaning by colour alone.
 
 ## Compose mapping

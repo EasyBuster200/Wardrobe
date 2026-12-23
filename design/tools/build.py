@@ -110,7 +110,8 @@ SIZE = dict(touchTarget=48, icon=24, gridGutter=8, gridColumns=3, screenMargin=1
 
 ICONS = ["checkroom", "style", "add", "photo_camera", "photo_library", "arrow_back", "close", "check", "edit",
          "delete", "content_copy", "settings", "upload_file", "download", "more_vert", "flip_to_front",
-         "flip_to_back", "rotate_right", "zoom_in", "zoom_out", "warning", "error", "refresh", "wand_stars"]
+         "flip_to_back", "rotate_right", "zoom_in", "zoom_out", "warning", "error", "refresh", "wand_stars",
+         "search", "tune", "undo", "ink_eraser", "brush"]
 
 
 def icons(src):

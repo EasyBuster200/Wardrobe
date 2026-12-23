@@ -1,7 +1,11 @@
 package io.github.easybuster200.wardrobe
 
+import io.github.easybuster200.wardrobe.ui.View
+import io.github.easybuster200.wardrobe.data.refit
+import io.github.easybuster200.wardrobe.data.WardrobeFilter
 import io.github.easybuster200.wardrobe.data.BackupFormat
 import io.github.easybuster200.wardrobe.data.BadBackupException
+import io.github.easybuster200.wardrobe.data.Crop
 import io.github.easybuster200.wardrobe.data.Category
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
@@ -86,7 +90,7 @@ class LogicTest {
 
     @Test fun boundsFitTheOpaquePixels() {
         val box = Mask.bounds(10, 10) { x, y -> if (x in 2..4 && y in 5..8) 255 else 0 }
-        assertEquals(Mask.Bounds(2, 5, 3, 4), box)
+        assertEquals(Crop(2, 5, 3, 4), box)
         assertNull(Mask.bounds(4, 4) { _, _ -> 0 })
     }
 
@@ -102,5 +106,64 @@ class LogicTest {
     @Test fun sampleSizeKeepsEnoughPixels() {
         assertEquals(1, Images.sampleSize(1600, 1200, 1600))
         assertEquals(2, Images.sampleSize(4000, 3000, 1600))
+    }
+
+    @Test fun backupKeepsCropsAndAcceptsOlderBackupsWithoutThem() {
+        fun roundTrip(crop: Int?): Item {
+            val source = temp.newFolder()
+            listOf("a.png", "a.jpg").forEach { source.resolve(it).writeText(it) }
+            val bytes = ByteArrayOutputStream()
+            BackupFormat.write(Snapshot(listOf(item.copy(cropLeft = crop, cropTop = crop)), emptyList(), emptyList()), source, bytes) { _, _ -> }
+            return BackupFormat.read(ByteArrayInputStream(bytes.toByteArray()), temp.newFolder()) {}.items.single()
+        }
+        assertEquals(12, roundTrip(12).cropLeft)
+        // Without a crop nothing is written, which is what version 1.0 produced.
+        assertNull(roundTrip(null).cropLeft)
+    }
+
+    @Test fun filterCombinesChoices() {
+        fun shows(filter: WardrobeFilter) = filter.matches(item) // Brown tops for spring and autumn, wool "jumper"
+        assertTrue(shows(WardrobeFilter()))
+        assertFalse(shows(WardrobeFilter(category = Category.Shoes)))
+        assertTrue(shows(WardrobeFilter(colors = setOf(GarmentColor.Red, GarmentColor.Brown))))
+        assertFalse(shows(WardrobeFilter(colors = setOf(GarmentColor.Red))))
+        assertTrue(shows(WardrobeFilter(seasons = setOf(Season.Spring, Season.Summer))))
+        assertFalse(shows(WardrobeFilter(seasons = setOf(Season.Winter))))
+        assertFalse(shows(WardrobeFilter(colors = setOf(GarmentColor.Brown), seasons = setOf(Season.Winter))))
+    }
+
+    @Test fun searchIgnoresCaseAccentsAndWordOrder() {
+        val shirt = item.copy(notes = "Camisa de Algodão")
+        assertTrue(WardrobeFilter(query = " algodao CAMISA ").matches(shirt))
+        assertTrue(WardrobeFilter(query = "brown top").matches(shirt))
+        assertFalse(WardrobeFilter(query = "camisa seda").matches(shirt))
+        assertFalse(WardrobeFilter(query = "  ").isNarrowed)
+    }
+
+    @Test fun recroppingLeavesTheGarmentWhereItWas() {
+        val before = Crop(0, 0, 100, 200)
+        val after = Crop(20, 40, 50, 100)
+        // Where a point of the photo lands on the canvas, in canvas widths.
+        fun place(p: Piece, crop: Crop, px: Float, py: Float): Pair<Float, Float> {
+            val scale = p.width / crop.width
+            val (dx, dy) = CanvasMath.rotate((px - crop.left - crop.width / 2f) * scale, (py - crop.top - crop.height / 2f) * scale, p.rotation)
+            return p.x + dx to p.y * 4 / 3 + dy
+        }
+        for (rotation in listOf(0f, 30f, 90f)) {
+            val piece = Piece(outfitId = 1, itemId = 1, x = 0.5f, y = 0.5f, width = 0.4f, rotation = rotation, z = 0)
+            val (x0, y0) = place(piece, before, 45f, 70f)
+            val (x1, y1) = place(piece.refit(before, after), after, 45f, 70f)
+            assertEquals(x0, x1, 1e-4f)
+            assertEquals(y0, y1, 1e-4f)
+        }
+    }
+
+    @Test fun zoomingKeepsThePointUnderTheFingers() {
+        val fit = View.fitting(300f, 400f, 1200f, 1600f)
+        val zoomed = fit.moved(100f, 150f, 2f, 0f, 0f, fit.scale, 300f, 400f, 1200f, 1600f)
+        assertEquals(fit.toPhoto(100f, 150f).x, zoomed.toPhoto(100f, 150f).x, 0.01f)
+        assertEquals(fit.toPhoto(100f, 150f).y, zoomed.toPhoto(100f, 150f).y, 0.01f)
+        // Never smaller than the screen allows.
+        assertEquals(fit.scale, fit.moved(0f, 0f, 0.1f, 0f, 0f, fit.scale, 300f, 400f, 1200f, 1600f).scale, 0f)
     }
 }

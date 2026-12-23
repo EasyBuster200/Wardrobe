@@ -1,5 +1,7 @@
 package io.github.easybuster200.wardrobe.image
 
+import io.github.easybuster200.wardrobe.data.Crop
+
 /** Pure maths for turning the model's output into a cutout, kept apart so it can be unit tested. */
 object Mask {
     /** Below this the model isn't confident there is any object in the picture. */
@@ -19,10 +21,8 @@ object Mask {
         return if (covered < 0.01f) null else alpha
     }
 
-    data class Bounds(val left: Int, val top: Int, val width: Int, val height: Int)
-
     /** The smallest box holding every pixel more opaque than [threshold]. */
-    fun bounds(width: Int, height: Int, threshold: Int = 24, alphaAt: (Int, Int) -> Int): Bounds? {
+    fun bounds(width: Int, height: Int, threshold: Int = 24, alphaAt: (Int, Int) -> Int): Crop? {
         var left = width
         var top = height
         var right = -1
@@ -35,6 +35,6 @@ object Mask {
                 if (y > bottom) bottom = y
             }
         }
-        return if (right < 0) null else Bounds(left, top, right - left + 1, bottom - top + 1)
+        return if (right < 0) null else Crop(left, top, right - left + 1, bottom - top + 1)
     }
 }

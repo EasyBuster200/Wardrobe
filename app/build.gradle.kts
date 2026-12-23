@@ -61,6 +61,7 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     androidResources { noCompress += "onnx" }
 }
 
@@ -83,6 +84,10 @@ dependencies {
     implementation(libs.exifinterface)
     implementation(libs.onnxruntime)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
+    debugImplementation(libs.compose.ui.test.manifest)
     // Android's org.json is only a stub in local unit tests.
     testImplementation("org.json:json:20240303")
 }

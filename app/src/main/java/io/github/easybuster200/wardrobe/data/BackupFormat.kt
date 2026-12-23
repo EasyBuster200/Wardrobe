@@ -87,6 +87,7 @@ object BackupFormat {
             JSONObject().put("id", it.id).put("image", it.image).put("isCutout", it.isCutout)
                 .put("photo", it.photo).put("category", it.category.name).put("color", it.color?.name)
                 .put("seasons", it.seasons).put("notes", it.notes).put("createdAt", it.createdAt)
+                .put("cropLeft", it.cropLeft).put("cropTop", it.cropTop)
         }))
         .put("outfits", JSONArray(s.outfits.map {
             JSONObject().put("id", it.id).put("name", it.name).put("createdAt", it.createdAt)
@@ -110,6 +111,9 @@ object BackupFormat {
                     photo = name(it, "photo"), category = Category.valueOf(it.getString("category")),
                     color = if (it.has("color")) GarmentColor.valueOf(it.getString("color")) else null,
                     seasons = it.getInt("seasons"), notes = it.getString("notes"), createdAt = it.getLong("createdAt"),
+                    // Missing from backups made before version 1.1.
+                    cropLeft = if (it.has("cropLeft")) it.getInt("cropLeft") else null,
+                    cropTop = if (it.has("cropTop")) it.getInt("cropTop") else null,
                 )
             },
             outfits = objects("outfits").map { Outfit(it.getLong("id"), it.getString("name"), it.getLong("createdAt")) },

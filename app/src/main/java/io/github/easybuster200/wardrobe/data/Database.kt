@@ -1,5 +1,6 @@
 package io.github.easybuster200.wardrobe.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -25,6 +26,9 @@ data class Item(
     val seasons: Int = 0,
     val notes: String = "",
     val createdAt: Long,
+    /** Where the cutout sits in the photo. Null for photos, and for cutouts made before version 1.1. */
+    val cropLeft: Int? = null,
+    val cropTop: Int? = null,
 ) {
     /** What TalkBack says, for example "Tops, brown, wool jumper". */
     val description: String
@@ -89,6 +93,8 @@ interface WardrobeDao {
     @Query("DELETE FROM outfits WHERE id = :id") suspend fun deleteOutfit(id: Long)
 
     @Insert suspend fun insertPieces(pieces: List<Piece>)
+    @Query("SELECT * FROM pieces WHERE itemId = :itemId") suspend fun piecesUsing(itemId: Long): List<Piece>
+    @Update suspend fun updatePieces(pieces: List<Piece>)
     @Query("DELETE FROM pieces WHERE outfitId = :outfitId") suspend fun deletePieces(outfitId: Long)
 
     @Query("DELETE FROM pieces") suspend fun clearPieces()
@@ -96,8 +102,11 @@ interface WardrobeDao {
     @Query("DELETE FROM items") suspend fun clearItems()
 }
 
-// Future schema changes must add a Migration: app updates keep this database.
-@Database(entities = [Item::class, Outfit::class, Piece::class], version = 1, exportSchema = true)
+// Future schema changes must add a migration: app updates keep this database.
+@Database(
+    entities = [Item::class, Outfit::class, Piece::class], version = 2, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class WardrobeDatabase : RoomDatabase() {
     abstract fun dao(): WardrobeDao
 }

@@ -37,6 +37,7 @@ Confirmed by the user:
 - Wardrobe: photo grid filtered by category; edit and delete, with a warning if the item is in an outfit.
 - Outfits: free canvas to drag, resize, rotate and layer pieces, then name and save; reopen, edit, duplicate or delete.
 - Backup: export everything to one zip and restore from it.
+- Added in 1.1: several photos in one go, fixing a cutout by hand, changing an item's photo, and finding clothes by colour, season and words.
 - Out of scope: accounts, sync, suggestions, wear calendar, sharing.
 
 ## Background removal

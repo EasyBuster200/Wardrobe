@@ -80,14 +80,14 @@ private fun Navigation() {
                 composable("home") {
                     CompositionLocalProvider(LocalNavVisibility provides this) {
                         HomeScreen(
-                            onAdd = { nav.navigate("add?uri=${Uri.encode(it.toString())}") },
+                            onAdd = { nav.navigate("add?uris=${Uri.encode(it.joinToString("\n"))}") },
                             onItem = { nav.navigate("item/$it") },
                             onOutfit = { nav.navigate("outfit/$it") },
                             onSettings = { nav.navigate("settings") },
                         )
                     }
                 }
-                composable("add?uri={uri}") { AddScreen(Uri.parse(it.arguments?.getString("uri").orEmpty()), back) }
+                composable("add?uris={uris}") { AddScreen(it.arguments?.getString("uris").orEmpty().lines().map(Uri::parse), back) }
                 composable("item/{id}", id) {
                     val itemId = it.arguments!!.getLong("id")
                     CompositionLocalProvider(LocalNavVisibility provides this) {

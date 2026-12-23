@@ -1,0 +1,231 @@
+package io.github.easybuster200.wardrobe
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
+import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.GarmentColor
+import io.github.easybuster200.wardrobe.data.Picture
+import io.github.easybuster200.wardrobe.data.Season
+import io.github.easybuster200.wardrobe.data.toMask
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Drives the real app. The background-removal model can't run on a computer, so photos arrive
+ * at the "Couldn't remove the background" card.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenTest {
+    // Runs coroutines on the main thread, as the phone does; navigation insists on it.
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>(StandardTestDispatcher())
+    private val app = ApplicationProvider.getApplicationContext<WardrobeApp>()
+    private val items get() = runBlocking { app.repository.snapshot().items }
+
+    private fun tap(text: String) = compose.onAllNodesWithText(text).onFirst().performClick()
+    private fun await(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), 10_000)
+
+    /** What is on screen. Also saved as a picture when the tests run with the "shots" property set to a folder. */
+    private fun shot(name: String): Bitmap {
+        compose.waitForIdle()
+        val image = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread {
+            // Dialogs and sheets are windows of their own, stacked on the main one.
+            WindowInspector.getGlobalWindowViews().forEach { view ->
+                val at = IntArray(2).also(view::getLocationOnScreen)
+                Canvas(image).run { translate(at[0].toFloat(), at[1].toFloat()); view.draw(this) }
+            }
+        }
+        System.getProperty("shots")?.let { folder ->
+            File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        return image
+    }
+
+    /** The wall in [testPhoto], as JPEG stores it. */
+    private val wall = Color.rgb(231, 225, 211)
+
+    private fun answerPicker(vararg photos: File) {
+        val activity = shadowOf(compose.activity)
+        val request = activity.nextStartedActivityForResult.intent
+        val clip = ClipData.newRawUri(null, Uri.fromFile(photos[0]))
+        photos.drop(1).forEach { clip.addItem(ClipData.Item(Uri.fromFile(it))) }
+        compose.runOnUiThread { activity.receiveResult(request, Activity.RESULT_OK, Intent().apply { clipData = clip }) }
+    }
+
+    private fun addItem(name: String, category: Category, color: GarmentColor?, season: Season, notes: String) = runBlocking {
+        app.repository.addItem(Picture(testPhoto(app, name, color!!.argb.toInt()), null, null), category, color, setOf(season).toMask(), notes)
+    }
+
+    @Test fun addsSeveralPhotosInOneGo() {
+        await("Choose from gallery")
+        tap("Choose from gallery")
+        answerPicker(testPhoto(app, "one"), testPhoto(app, "two", Color.BLUE), testPhoto(app, "three", Color.GREEN))
+
+        await("Item 1 of 3")
+        await("Use photo")
+        shot("add-failed")
+        tap("Use photo")
+        compose.onNodeWithText("Save and next").assertIsNotEnabled()
+        tap("Shoes")
+        compose.onNodeWithText("Notes, optional").performScrollTo().performTextInput("trainers")
+        shot("add-batch")
+        tap("Save and next")
+
+        await("Item 2 of 3")
+        compose.onNodeWithText("Save and next").assertIsNotEnabled() // The form starts empty again.
+        tap("Skip")
+
+        await("Item 3 of 3")
+        await("Use photo")
+        tap("Use photo")
+        tap("Tops")
+        tap("Save item")
+        await("Wardrobe")
+        compose.waitUntil(10_000) { items.size == 2 }
+        assertEquals(listOf(Category.Shoes to "trainers", Category.Tops to ""), items.map { it.category to it.notes })
+    }
+
+    @Test fun leavingABatchAsksFirst() {
+        await("Choose from gallery")
+        tap("Choose from gallery")
+        answerPicker(testPhoto(app, "one"), testPhoto(app, "two"))
+        await("Item 1 of 2")
+        compose.onNodeWithContentDescription("Close").performClick()
+        await("Stop adding?")
+        tap("Stop")
+        await("No clothes yet")
+        assertTrue(items.isEmpty())
+    }
+
+    @Test fun fixesACutoutByHandAndChangesIt() {
+        addItem("shirt", Category.Tops, GarmentColor.Red, Season.Summer, "")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Tops, red"), 10_000)
+        compose.onNodeWithContentDescription("Tops, red").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Edit"), 10_000)
+        compose.onNodeWithContentDescription("Edit").performClick()
+        await("Fix cutout")
+        tap("Tops"); tap("Dresses") // A choice made before opening the editor must still be there after.
+        shot("edit")
+        tap("Fix cutout")
+
+        val area = hasContentDescription("Photo to paint on")
+        compose.waitUntilAtLeastOneExists(area, 10_000)
+        compose.onNodeWithText("Done").assertIsNotEnabled()
+        // The photo is centred: paint its whole top quarter away, in rows closer than the brush is wide.
+        compose.onNode(area).performTouchInput {
+            val scale = minOf(width / 300f, height / 400f)
+            val top = (height - 400 * scale) / 2
+            var y = top
+            while (y < top + 90 * scale) {
+                swipe(Offset(1f, y), Offset(width - 2f, y), 100)
+                y += 10 * scale
+            }
+        }
+        val shown = shot("editor")
+        // The erased wall fades to a ghost over the grey mat, and the rest stays as it was.
+        assertNotEquals(wall, shown.getPixel(540, 500))
+        assertEquals(wall, shown.getPixel(540, 1500))
+        compose.onNodeWithText("Done").assertIsEnabled().performClick()
+        await("Keep original photo")
+        // The preview settles on the cutout, which leaves the edge of the mat bare.
+        compose.waitUntil(10_000) { shot("edit-fixed").getPixel(60, 500) != wall }
+        tap("Save changes")
+        compose.waitUntil(10_000) { items.single().isCutout }
+
+        val item = items.single()
+        assertEquals(Category.Dresses, item.category)
+        assertEquals(0, item.cropLeft)
+        assertTrue("top ${item.cropTop}", item.cropTop!! in 80..110)
+        val cutout = BitmapFactory.decodeFile(app.repository.file(item.image).path)
+        assertEquals(400, item.cropTop!! + cutout.height)
+
+        // Opened again, the editor continues from the saved cutout; undo takes a stroke back.
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Edit"), 10_000)
+        compose.onNodeWithContentDescription("Edit").performClick()
+        await("Fix cutout")
+        tap("Fix cutout")
+        compose.waitUntilAtLeastOneExists(area, 10_000)
+        compose.onNode(area).performTouchInput { swipe(center, center + Offset(100f, 0f)) }
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.onNodeWithText("Done").assertIsNotEnabled()
+
+        // A pinch zooms and paints nothing.
+        compose.onNode(area).performTouchInput { pinch(center - Offset(50f, 0f), center - Offset(200f, 0f), center + Offset(50f, 0f), center + Offset(200f, 0f)) }
+        compose.onNodeWithText("Done").assertIsNotEnabled()
+        shot("editor-again")
+    }
+
+    @Test fun findsClothesByColourSeasonAndWords() {
+        addItem("a", Category.Tops, GarmentColor.Red, Season.Summer, "linen shirt")
+        addItem("b", Category.Tops, GarmentColor.Blue, Season.Winter, "wool jumper")
+        addItem("c", Category.Shoes, GarmentColor.Blue, Season.Summer, "trainers")
+        val shirt = hasContentDescription("Tops, red, linen shirt")
+        val jumper = hasContentDescription("Tops, blue, wool jumper")
+        val shoes = hasContentDescription("Shoes, blue, trainers")
+        compose.waitUntilAtLeastOneExists(shoes, 10_000)
+
+        compose.onNodeWithContentDescription("Filter").performClick()
+        await("Season")
+        compose.onNodeWithContentDescription("Blue").performClick()
+        await("Show 2 items")
+        tap("Summer")
+        await("Show 1 item")
+        shot("filter")
+        tap("Show 1 item")
+        compose.waitUntilDoesNotExist(jumper, 10_000)
+        compose.onNode(shoes).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithText("Search your clothes").performTextInput("wool")
+        await("Nothing matches")
+        shot("nothing")
+        tap("Show all clothes")
+        compose.waitUntilAtLeastOneExists(shirt, 10_000)
+        shot("wardrobe")
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithText("Search your clothes").performTextInput("JUMPER")
+        compose.waitUntilDoesNotExist(shirt, 10_000)
+        compose.onNode(jumper).assertIsDisplayed()
+        shot("search")
+    }
+}

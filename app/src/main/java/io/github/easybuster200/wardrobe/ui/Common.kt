@@ -11,15 +11,20 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,12 +44,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -53,6 +62,7 @@ import androidx.core.content.FileProvider
 import io.github.easybuster200.wardrobe.R
 import io.github.easybuster200.wardrobe.WardrobeApp
 import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
 import io.github.easybuster200.wardrobe.image.Garment
 import io.github.easybuster200.wardrobe.image.GarmentCache
@@ -244,11 +254,40 @@ fun CategoryFilter(selected: Category?, onSelect: (Category?) -> Unit) {
     }
 }
 
+/** A row of colours to choose from. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ColorSwatches(isSelected: (GarmentColor) -> Boolean, role: Role, onClick: (GarmentColor) -> Unit) {
+    FlowRow {
+        GarmentColor.entries.forEach { swatch ->
+            val selected = isSelected(swatch)
+            Box(
+                Modifier.size(48.dp)
+                    .selectable(selected, role = role) { onClick(swatch) }
+                    .semantics { contentDescription = swatch.label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) Box(Modifier.size(42.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape))
+                Box(
+                    Modifier.size(32.dp).background(Color(swatch.argb), CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                )
+            }
+        }
+    }
+}
+
 class PhotoPicker(val camera: () -> Unit, val gallery: () -> Unit)
 
-/** The phone's own camera app and photo picker, so the app needs no permissions. */
+/** The most photos that can be added in one go. */
+const val MAX_PICKED = 50
+
+/**
+ * The phone's own camera app and photo picker, so the app needs no permissions.
+ * With [several], the gallery lets you choose more than one photo.
+ */
 @Composable
-fun rememberPhotoPicker(onPicked: (Uri) -> Unit): PhotoPicker {
+fun rememberPhotoPicker(several: Boolean = false, onPicked: (List<Uri>) -> Unit): PhotoPicker {
     val context = LocalContext.current
     // A fixed path, so the result still arrives if Android closed the app while the camera was open.
     fun captureUri(): Uri {
@@ -256,11 +295,17 @@ fun rememberPhotoPicker(onPicked: (Uri) -> Unit): PhotoPicker {
         return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) onPicked(captureUri())
+        if (taken) onPicked(listOf(captureUri()))
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onPicked(uri)
+        if (uri != null) onPicked(listOf(uri))
     }
+    val gallerySeveral = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris ->
+        // Phones without the system photo picker don't enforce the limit.
+        if (uris.size > MAX_PICKED) Toast.makeText(context, "Only the first $MAX_PICKED photos will be added", Toast.LENGTH_LONG).show()
+        if (uris.isNotEmpty()) onPicked(uris.take(MAX_PICKED))
+    }
+    val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     fun launch(what: () -> Unit) = try {
         what()
     } catch (e: ActivityNotFoundException) {
@@ -268,6 +313,6 @@ fun rememberPhotoPicker(onPicked: (Uri) -> Unit): PhotoPicker {
     }
     return PhotoPicker(
         camera = { launch { camera.launch(captureUri()) } },
-        gallery = { launch { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+        gallery = { launch { if (several) gallerySeveral.launch(images) else gallery.launch(images) } },
     )
 }

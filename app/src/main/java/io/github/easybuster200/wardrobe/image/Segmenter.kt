@@ -16,25 +16,16 @@ class Segmenter(private val context: Context) {
         environment.createSession(context.assets.open("u2netp.onnx").use { it.readBytes() })
     }
 
-    /** The garment on a transparent background, cropped to its edges, or null if none was found. */
-    @Synchronized
-    fun cutout(photo: Bitmap): Bitmap? {
-        val alpha = Mask.toAlpha(run(photo)) ?: return null
+    /** The garment without its background, or null if none was found. */
+    fun cutout(photo: Bitmap): Cutout? = mask(photo)?.let { Images.cut(photo, it) }
 
+    /** Opaque where the garment is, at the size of [photo], or null if none was found. */
+    @Synchronized
+    fun mask(photo: Bitmap): Bitmap? {
+        val alpha = Mask.toAlpha(run(photo)) ?: return null
         val small = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         small.setPixels(IntArray(alpha.size) { Color.argb(alpha[it], 0, 0, 0) }, 0, SIZE, 0, 0, SIZE, SIZE)
-        val mask = Bitmap.createScaledBitmap(small, photo.width, photo.height, true)
-
-        val width = photo.width
-        val pixels = IntArray(width * photo.height)
-        val maskPixels = IntArray(pixels.size)
-        photo.getPixels(pixels, 0, width, 0, 0, width, photo.height)
-        mask.getPixels(maskPixels, 0, width, 0, 0, width, photo.height)
-        for (i in pixels.indices) pixels[i] = (maskPixels[i] and 0xFF000000.toInt()) or (pixels[i] and 0x00FFFFFF)
-
-        val box = Mask.bounds(width, photo.height) { x, y -> pixels[y * width + x] ushr 24 } ?: return null
-        val full = Bitmap.createBitmap(pixels, width, photo.height, Bitmap.Config.ARGB_8888)
-        return Bitmap.createBitmap(full, box.left, box.top, box.width, box.height)
+        return Bitmap.createScaledBitmap(small, photo.width, photo.height, true)
     }
 
     private fun run(photo: Bitmap): FloatArray {

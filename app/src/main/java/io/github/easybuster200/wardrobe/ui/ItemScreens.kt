@@ -1,13 +1,12 @@
 package io.github.easybuster200.wardrobe.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,8 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,15 +36,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -57,12 +54,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.easybuster200.wardrobe.R
 import io.github.easybuster200.wardrobe.data.Category
+import io.github.easybuster200.wardrobe.data.Crop
 import io.github.easybuster200.wardrobe.data.GarmentColor
 import io.github.easybuster200.wardrobe.data.Item
+import io.github.easybuster200.wardrobe.data.Picture
 import io.github.easybuster200.wardrobe.data.Season
 import io.github.easybuster200.wardrobe.data.seasonsOf
 import io.github.easybuster200.wardrobe.data.toMask
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.File
 
 private class Details(val category: Category?, val color: GarmentColor?, val seasons: Int, val notes: String)
 
@@ -88,22 +89,7 @@ private fun ItemForm(
                 Category.entries.forEach { CheckChip(it.label, category == it) { category = it } }
             }
             Text("Colour, optional", style = MaterialTheme.typography.titleSmall)
-            FlowRow {
-                GarmentColor.entries.forEach { swatch ->
-                    Box(
-                        Modifier.size(48.dp)
-                            .selectable(color == swatch, role = Role.RadioButton) { color = if (color == swatch) null else swatch }
-                            .semantics { contentDescription = swatch.label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (color == swatch) Box(Modifier.size(42.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape))
-                        Box(
-                            Modifier.size(32.dp).background(Color(swatch.argb), CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        )
-                    }
-                }
-            }
+            ColorSwatches({ it == color }, Role.RadioButton) { color = if (color == it) null else it }
             Text("Season, optional", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val chosen = seasonsOf(seasons)
@@ -124,48 +110,121 @@ private fun ItemForm(
     }
 }
 
+/** Adds the photos in [uris] one after another, preparing the next ones while the current one is described. */
 @Composable
-fun AddScreen(uri: Uri, onBack: () -> Unit, model: AddViewModel = viewModel()) {
+fun AddScreen(uris: List<Uri>, onBack: () -> Unit, model: PictureViewModel = viewModel()) {
+    var index by rememberSaveable { mutableIntStateOf(0) }
     // A retake replaces the source, so remember which one is current.
-    var source by rememberSaveable { mutableStateOf(uri.toString()) }
+    var retaken by rememberSaveable { mutableStateOf<String?>(null) }
     var takes by rememberSaveable { mutableIntStateOf(0) }
-    val picker = rememberPhotoPicker { source = it.toString(); takes++ }
-    LaunchedEffect(source, takes) { model.start(Uri.parse(source), takes) }
+    val picker = rememberPhotoPicker { retaken = it.first().toString(); takes++ }
+    LaunchedEffect(index, retaken, takes) {
+        model.start(index, retaken?.let(Uri::parse) ?: uris[index], takes)
+        for (next in index + 1..minOf(index + 2, uris.lastIndex)) model.start(next, uris[next], 0)
+    }
     val repository = repository()
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var stopping by rememberSaveable { mutableStateOf(false) }
+    val last = index == uris.lastIndex
+    val left = uris.size - index
+    val leave = { if (uris.size > 1) stopping = true else onBack() }
+    BackHandler(onBack = leave)
 
-    Screen("New item", onBack, closeIcon = true) { modifier ->
-        val draft = model.draft
-        ItemForm(
-            initial = Details(null, null, 0, ""),
-            saveLabel = "Save item",
-            saving = saving || draft !is Draft.Ready,
-            error = error,
-            modifier = modifier,
-            onSave = { details ->
-                val ready = model.draft as? Draft.Ready ?: return@ItemForm
-                saving = true
-                error = null
-                scope.launch {
-                    try {
-                        repository.addItem(ready.photo, ready.cutout, details.category!!, details.color, details.seasons, details.notes)
-                        onBack()
-                    } catch (e: Exception) {
-                        error = errorText(e, "Couldn't save that. Try again.")
-                        saving = false
+    fun next() {
+        if (last) {
+            onBack()
+            return
+        }
+        model.discard(index)
+        retaken = null
+        takes = 0
+        error = null
+        saving = false
+        index++
+    }
+
+    WithCutoutEditor(model, index) { editCutout ->
+        Screen(
+            if (uris.size > 1) "Item ${index + 1} of ${uris.size}" else "New item", leave, closeIcon = true,
+            actions = { if (uris.size > 1) TextButton(::next, enabled = !saving) { Text("Skip") } },
+        ) { modifier ->
+            val draft = model.drafts[index] ?: Draft.Loading
+            // Each photo starts with an empty form.
+            key(index) {
+                ItemForm(
+                    initial = Details(null, null, 0, ""),
+                    saveLabel = if (last) "Save item" else "Save and next",
+                    saving = saving || draft !is Draft.Ready,
+                    error = error,
+                    modifier = modifier,
+                    onSave = { details ->
+                        val ready = model.drafts[index] as? Draft.Ready ?: return@ItemForm
+                        saving = true
+                        error = null
+                        scope.launch {
+                            try {
+                                repository.addItem(ready.picture, details.category!!, details.color, details.seasons, details.notes)
+                                next()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                error = errorText(e, "Couldn't save that. Try again.")
+                                saving = false
+                            }
+                        }
+                    },
+                ) {
+                    DraftPreview(draft, { model.keepOriginal(index) }, picker) { photo, picture ->
+                        editCutout(CutoutSource(photo, picture?.cutout, picture?.crop)) {
+                            model.use(index, Picture(photo, it.file, it.crop, picture?.before))
+                        }
                     }
                 }
-            },
-        ) {
-            DraftPreview(draft, onKeepOriginal = model::keepOriginal, onRetake = picker.camera, onGallery = picker.gallery)
+            }
         }
+    }
+
+    if (stopping) {
+        AlertDialog(
+            onDismissRequest = { stopping = false },
+            title = { Text("Stop adding?") },
+            text = {
+                Text(
+                    (if (left == 1) "This photo won't be added." else "The $left photos left won't be added.") +
+                        if (index > 0) " Items you've saved stay in your wardrobe." else ""
+                )
+            },
+            confirmButton = { TextButton({ stopping = false; onBack() }) { Text("Stop") } },
+            dismissButton = { TextButton({ stopping = false }) { Text("Keep going") } },
+        )
+    }
+}
+
+/**
+ * Shows [form], or the cutout editor in its place once the form asks for it. What was typed in
+ * the form is kept meanwhile.
+ */
+@Composable
+private fun WithCutoutEditor(
+    model: PictureViewModel, index: Int,
+    form: @Composable (edit: (CutoutSource, (EditedCutout) -> Unit) -> Unit) -> Unit,
+) {
+    val holder = rememberSaveableStateHolder()
+    val editor: CutoutViewModel = viewModel()
+    val request = editor.request
+    if (request == null) {
+        holder.SaveableStateProvider("form") { form { source, onDone -> editor.open(source, onDone) } }
+    } else {
+        CutoutEditor(editor) { model.newCutoutFile(index) }
     }
 }
 
 @Composable
-private fun DraftPreview(draft: Draft, onKeepOriginal: () -> Unit, onRetake: () -> Unit, onGallery: () -> Unit) {
+private fun DraftPreview(
+    draft: Draft, onKeepOriginal: () -> Unit, picker: PhotoPicker, onFix: (photo: File, picture: Picture?) -> Unit,
+) {
     when (draft) {
         Draft.Loading -> Mat(Modifier.fillMaxWidth().height(240.dp)) {}
         is Draft.Processing -> {
@@ -175,24 +234,43 @@ private fun DraftPreview(draft: Draft, onKeepOriginal: () -> Unit, onRetake: () 
             TextButton(onKeepOriginal) { Text("Keep original photo") }
         }
         is Draft.Ready -> {
+            val picture = draft.picture
             Mat(Modifier.fillMaxWidth().height(240.dp)) {
-                if (draft.cutout == null) GarmentImage(draft.photo, false, Modifier.fillMaxSize(), 960)
-                else Reveal(draft.photo, draft.cutout)
+                if (picture.cutout == null) GarmentImage(picture.photo, false, Modifier.fillMaxSize(), 960)
+                else Reveal(picture.photo, picture.cutout)
             }
-            if (draft.cutout != null) TextButton(onKeepOriginal) { Text("Keep original photo") }
+            PictureActions(
+                onFix = { onFix(picture.photo, picture) }, picker = picker,
+                onKeepOriginal = if (picture.cutout != null) onKeepOriginal else null,
+            )
         }
         is Draft.NoCutout -> FailureCard(
             "Couldn't remove the background",
-            "Try again against a plain surface, or use the photo as it is.",
-            "Retake" to onRetake, "Use photo" to onKeepOriginal,
+            "Try again against a plain surface, cut it out by hand, or use the photo as it is.",
+            "Retake" to picker.camera, "Use photo" to onKeepOriginal, "Cut out by hand" to { onFix(draft.photo, null) },
         )
-        is Draft.Failed -> FailureCard(draft.message, "Try another picture.", "Take a photo" to onRetake, "Choose from gallery" to onGallery)
+        is Draft.Failed -> FailureCard(
+            draft.message, "Try another picture.", "Take a photo" to picker.camera, "Choose from gallery" to picker.gallery,
+        )
     }
+}
+
+/** What can be done with a picture that is ready. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PictureActions(onFix: (() -> Unit)?, picker: PhotoPicker, onKeepOriginal: (() -> Unit)? = null) {
+    var changing by rememberSaveable { mutableStateOf(false) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        onFix?.let { TextButton(it) { Text("Fix cutout") } }
+        TextButton({ changing = true }) { Text("Change photo") }
+        onKeepOriginal?.let { TextButton(it) { Text("Keep original photo") } }
+    }
+    if (changing) AddSheet(picker) { changing = false }
 }
 
 /** The one showpiece animation: the background fades away and the garment settles. */
 @Composable
-private fun Reveal(photo: java.io.File, cutout: java.io.File) {
+private fun Reveal(photo: File, cutout: File) {
     var played by rememberSaveable(cutout.path) { mutableStateOf(false) }
     val background = remember(cutout.path) { Animatable(if (played) 0f else 1f) }
     val scale = remember(cutout.path) { Animatable(1f) }
@@ -210,7 +288,10 @@ private fun Reveal(photo: java.io.File, cutout: java.io.File) {
 }
 
 @Composable
-private fun FailureCard(title: String, body: String, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>) {
+private fun FailureCard(
+    title: String, body: String, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>,
+    tertiary: Pair<String, () -> Unit>? = null,
+) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_error), null)
@@ -218,36 +299,76 @@ private fun FailureCard(title: String, body: String, primary: Pair<String, () ->
             Text(body)
             Button(primary.second, Modifier.fillMaxWidth()) { Text(primary.first) }
             OutlinedButton(secondary.second, Modifier.fillMaxWidth()) { Text(secondary.first) }
+            tertiary?.let { (label, action) -> OutlinedButton(action, Modifier.fillMaxWidth()) { Text(label) } }
         }
     }
 }
 
 @Composable
-fun EditScreen(id: Long, onBack: () -> Unit) {
+fun EditScreen(id: Long, onBack: () -> Unit, model: PictureViewModel = viewModel()) {
     val repository = repository()
     val scope = rememberCoroutineScope()
     val items by repository.items.collectAsState(initial = null)
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    Screen("Edit item", onBack, closeIcon = true) { modifier ->
-        val item = items?.firstOrNull { it.id == id } ?: return@Screen
-        ItemForm(
-            initial = Details(item.category, item.color, item.seasons, item.notes),
-            saveLabel = "Save changes", saving = saving, error = error, modifier = modifier,
-            onSave = {
-                saving = true
-                scope.launch {
-                    try {
-                        repository.updateItem(item.copy(category = it.category!!, color = it.color, seasons = it.seasons, notes = it.notes))
-                        onBack()
-                    } catch (e: Exception) {
-                        error = errorText(e, "Couldn't save that. Try again.")
-                        saving = false
+    var replacement by rememberSaveable { mutableStateOf<String?>(null) }
+    var takes by rememberSaveable { mutableIntStateOf(0) }
+    val picker = rememberPhotoPicker { replacement = it.first().toString(); takes++ }
+    LaunchedEffect(replacement, takes) { replacement?.let { model.start(0, Uri.parse(it), takes) } }
+
+    WithCutoutEditor(model, 0) { editCutout ->
+        Screen("Edit item", onBack, closeIcon = true) { modifier ->
+            val item = items?.firstOrNull { it.id == id } ?: return@Screen
+            // Null while the item keeps the picture it has.
+            val draft = model.drafts[0]
+            ItemForm(
+                initial = Details(item.category, item.color, item.seasons, item.notes),
+                saveLabel = "Save changes", saving = saving || (draft != null && draft !is Draft.Ready), error = error, modifier = modifier,
+                onSave = {
+                    saving = true
+                    error = null
+                    scope.launch {
+                        try {
+                            repository.updateItem(
+                                item.copy(category = it.category!!, color = it.color, seasons = it.seasons, notes = it.notes),
+                                (model.drafts[0] as? Draft.Ready)?.picture,
+                            )
+                            onBack()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = errorText(e, "Couldn't save that. Try again.")
+                            saving = false
+                        }
                     }
+                },
+            ) {
+                if (draft != null) {
+                    DraftPreview(draft, { model.keepOriginal(0) }, picker) { photo, picture ->
+                        editCutout(CutoutSource(photo, picture?.cutout, picture?.crop)) {
+                            model.use(0, Picture(photo, it.file, it.crop, picture?.before))
+                        }
+                    }
+                } else {
+                    Mat(Modifier.fillMaxWidth().height(240.dp)) { ItemImage(item, Modifier.fillMaxSize(), 960) }
+                    val photo = repository.file(item.photo)
+                    val source = CutoutSource(
+                        photo, repository.file(item.image).takeIf { item.isCutout },
+                        item.cropLeft?.let { left -> item.cropTop?.let { top -> Crop(left, top, 0, 0) } },
+                    )
+                    PictureActions(
+                        // Backups may lack the original photo, and there is nothing to cut from without it.
+                        onFix = if (remember(photo) { photo.isFile }) {
+                            {
+                                editCutout(source) {
+                                    model.use(0, Picture(photo, it.file, it.crop, if (item.isCutout) it.startedFrom else it.whole))
+                                }
+                            }
+                        } else null,
+                        picker = picker,
+                    )
                 }
-            },
-        ) {
-            Mat(Modifier.fillMaxWidth().height(240.dp)) { ItemImage(item, Modifier.fillMaxSize(), 960) }
+            }
         }
     }
 }
@@ -259,7 +380,6 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
     val items by repository.items.collectAsState(initial = null)
     var confirm by remember { mutableStateOf<List<String>?>(null) }
     val item = items?.firstOrNull { it.id == id }
-    var error by remember { mutableStateOf<String?>(null) }
 
     Screen(
         item?.category?.label.orEmpty(), onBack,
@@ -281,12 +401,9 @@ fun ItemScreen(id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                 ItemImage(item, Modifier.fillMaxSize().sharedGarment(item.id), 1200)
             }
             if (rememberGarment(repository.file(item.image), item.isCutout, 1200).failed) {
-                val picker = rememberPhotoPicker { uri -> scope.launch { error = replace(repository, item, uri) } }
-                Text("This picture can't be read. Replace it or delete the item.")
-                Button(picker.camera, Modifier.fillMaxWidth()) { Text("Take a new photo") }
-                OutlinedButton(picker.gallery, Modifier.fillMaxWidth()) { Text("Choose from gallery") }
+                Text("This picture can't be read. Change it or delete the item.")
+                Button(onEdit, Modifier.fillMaxWidth()) { Text("Change photo") }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             item.color?.let { Fact("Colour", it.label) }
             seasonsOf(item.seasons).takeIf { it.isNotEmpty() }?.let { s -> Fact("Season", s.joinToString { it.label }) }
             if (item.notes.isNotBlank()) Fact("Notes", item.notes)
@@ -323,26 +440,5 @@ private fun Fact(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-/** Returns an error message, or null when the new picture was stored. */
-private suspend fun replace(repository: io.github.easybuster200.wardrobe.data.Repository, item: Item, uri: Uri): String? {
-    val app = repository.appContext
-    return try {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val folder = java.io.File(app.cacheDir, "replace").apply { mkdirs() }
-            val bitmap = io.github.easybuster200.wardrobe.image.Images.decode(app, uri)
-            val photo = java.io.File(folder, "photo.jpg")
-            io.github.easybuster200.wardrobe.image.Images.save(bitmap, photo)
-            val cutout = (app as io.github.easybuster200.wardrobe.WardrobeApp).segmenter.cutout(bitmap)?.let {
-                java.io.File(folder, "cutout.png").also { file -> io.github.easybuster200.wardrobe.image.Images.save(it, file) }
-            }
-            repository.replacePicture(item, photo, cutout)
-            folder.deleteRecursively()
-        }
-        null
-    } catch (e: Exception) {
-        errorText(e, "Couldn't read that picture.")
     }
 }

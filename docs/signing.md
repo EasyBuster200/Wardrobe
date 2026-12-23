@@ -49,5 +49,4 @@ The APK appears under **Releases**.
 
 ## Later releases
 
-Raise `VERSION_NAME` in `version.properties` and push to `main` or the branch listed in
-`.github/workflows/release.yml`. Install the new APK over the old app.
+Raise `VERSION_NAME` in `version.properties` and push to `main`. Install the new APK over the old app.

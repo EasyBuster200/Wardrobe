@@ -11,8 +11,12 @@ import android.graphics.Paint
 import android.net.Uri
 import android.util.LruCache
 import androidx.exifinterface.media.ExifInterface
+import io.github.easybuster200.wardrobe.data.Crop
 import java.io.File
 import java.io.IOException
+
+/** A garment without its background, and the part of the photo it came from. */
+class Cutout(val bitmap: Bitmap, val crop: Crop)
 
 object Images {
     const val MAX_SIDE = 1600
@@ -34,6 +38,29 @@ object Images {
             postRotate(exif.rotationDegrees.toFloat())
         }
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+
+    /** The size of a stored picture, or null if it can't be read. */
+    fun bounds(file: File): Crop? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        return if (options.outWidth > 0) Crop(0, 0, options.outWidth, options.outHeight) else null
+    }
+
+    /** Keeps the parts of [photo] where the same-sized [mask] is opaque, cropped to its edges. Null if nothing is left. */
+    fun cut(photo: Bitmap, mask: Bitmap): Cutout? {
+        val width = photo.width
+        val pixels = IntArray(width * photo.height)
+        val maskPixels = IntArray(pixels.size)
+        photo.getPixels(pixels, 0, width, 0, 0, width, photo.height)
+        mask.getPixels(maskPixels, 0, width, 0, 0, width, photo.height)
+        for (i in pixels.indices) pixels[i] = (maskPixels[i] and 0xFF000000.toInt()) or (pixels[i] and 0x00FFFFFF)
+
+        val crop = Mask.bounds(width, photo.height) { x, y -> pixels[y * width + x] ushr 24 } ?: return null
+        val cutout = Bitmap.createBitmap(
+            pixels, crop.top * width + crop.left, width, crop.width, crop.height, Bitmap.Config.ARGB_8888,
+        )
+        return Cutout(cutout, crop)
     }
 
     fun save(bitmap: Bitmap, file: File) {

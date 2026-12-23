@@ -7,7 +7,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import androidx.room.withTransaction
+import io.github.easybuster200.wardrobe.image.Images
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -47,24 +49,20 @@ class Repository(private val context: Context) {
     suspend fun piecesOf(outfitId: Long) = dao.piecesOf(outfitId)
     suspend fun outfitsUsing(itemId: Long) = dao.outfitsUsing(itemId)
 
-    /** Moves the pictures from the temporary folder into storage, then records the item. */
-    suspend fun addItem(
-        photo: File, cutout: File?,
-        category: Category, color: GarmentColor?, seasons: Int, notes: String,
-    ): Long = withContext(Dispatchers.IO) {
+    /** Copies [picture] into storage, lets [record] save it in the database, and tidies up if that fails. */
+    private suspend fun <T> store(picture: Picture, record: suspend (Item.() -> Item) -> T): T {
         val id = UUID.randomUUID().toString()
         val photoName = "$id.jpg"
         val cutoutName = "$id.png"
         try {
-            photo.copyTo(file(photoName))
-            cutout?.copyTo(file(cutoutName))
-            dao.insertItem(
-                Item(
-                    image = if (cutout != null) cutoutName else photoName, isCutout = cutout != null,
-                    photo = photoName, category = category, color = color, seasons = seasons,
-                    notes = notes.trim(), createdAt = System.currentTimeMillis(),
+            picture.photo.copyTo(file(photoName))
+            picture.cutout?.copyTo(file(cutoutName))
+            return record {
+                copy(
+                    image = if (picture.cutout != null) cutoutName else photoName, isCutout = picture.cutout != null,
+                    photo = photoName, cropLeft = picture.crop?.left, cropTop = picture.crop?.top,
                 )
-            )
+            }
         } catch (e: Exception) {
             file(photoName).delete()
             file(cutoutName).delete()
@@ -72,16 +70,34 @@ class Repository(private val context: Context) {
         }
     }
 
-    suspend fun updateItem(item: Item) = dao.updateItem(item.copy(notes = item.notes.trim()))
-
-    /** Gives an item whose picture can't be read a new one. */
-    suspend fun replacePicture(item: Item, photo: File, cutout: File?) = withContext(Dispatchers.IO) {
-        val id = UUID.randomUUID().toString()
-        photo.copyTo(file("$id.jpg"))
-        cutout?.copyTo(file("$id.png"))
-        dao.updateItem(
-            item.copy(image = if (cutout != null) "$id.png" else "$id.jpg", isCutout = cutout != null, photo = "$id.jpg")
+    // Saves run to the end even if the screen closes, so files and database can't disagree.
+    suspend fun addItem(
+        picture: Picture, category: Category, color: GarmentColor?, seasons: Int, notes: String,
+    ): Long = withContext(Dispatchers.IO + NonCancellable) {
+        val item = Item(
+            image = "", isCutout = false, photo = "", category = category, color = color, seasons = seasons,
+            notes = notes.trim(), createdAt = System.currentTimeMillis(),
         )
+        store(picture) { withPicture -> dao.insertItem(item.withPicture()) }
+    }
+
+    /** Saves changed details and, when [picture] is given, a changed picture. */
+    suspend fun updateItem(item: Item, picture: Picture? = null) = withContext(Dispatchers.IO + NonCancellable) {
+        val details = item.copy(notes = item.notes.trim())
+        if (picture == null) {
+            dao.updateItem(details)
+            return@withContext
+        }
+        val before = picture.before
+        val after = picture.crop ?: Images.bounds(picture.photo)
+        store(picture) { withPicture ->
+            db.withTransaction {
+                dao.updateItem(details.withPicture())
+                if (before != null && after != null) {
+                    dao.updatePieces(dao.piecesUsing(item.id).map { it.refit(before, after) })
+                }
+            }
+        }
         file(item.image).delete()
         file(item.photo).delete()
     }
