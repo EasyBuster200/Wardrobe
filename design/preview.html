@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wardrobe app design system</title>
-<meta name="claude:search" content="A clickable design preview for an offline Android wardrobe app. Switch light or dark, accent colour and surface warmth, and see the app screens, how light and dark clothes read, and the design tokens.">
+<meta name="claude:search" content="A design preview for an offline Android wardrobe app. Switch between light and dark and see the app screens, how light and dark clothes read, and the design tokens.">
 <style>
 @font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage_grotesque.ttf);font-weight:200 800}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument_sans.ttf);font-weight:400 700}
@@ -21,15 +21,11 @@ header p{max-width:62ch;margin-top:12px}
 .seg b{font-size:14px;margin-right:4px}
 .seg button{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--outline);background:none;color:inherit;font:600 14px "Instrument Sans",sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
 .seg button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--onPrimary)}
-.dot{width:12px;height:12px;border-radius:99px;border:1px solid #fff8}
 button:focus-visible,a:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 section{padding-top:56px}
 h2{font-size:28px;line-height:34px;margin-bottom:8px}
 h3{font-size:20px;line-height:26px}
 .lede{max-width:68ch;color:var(--onSurfaceVariant);margin-bottom:24px}
-.asks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 32px}
-.asks ul{margin:8px 0 0 18px;font-size:14px;line-height:20px}
-.asks li{margin-bottom:6px}
 .shots{display:flex;flex-wrap:wrap;gap:40px 28px}
 figure{width:360px;max-width:100%}
 figcaption{font-size:14px;line-height:20px;margin-top:12px;color:var(--onSurfaceVariant)}
@@ -75,6 +71,9 @@ svg.i{width:24px;height:24px;fill:currentColor}
 .row{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 8px}
 .row p{color:var(--onSurfaceVariant);font-size:12px;line-height:16px}
 .row b{font-size:16px;line-height:24px;font-weight:600}
+.radio{width:20px;height:20px;margin:2px;flex:none;border-radius:99px;border:2px solid var(--onSurfaceVariant)}
+.radio.on{border-color:var(--primary);background:radial-gradient(circle,var(--primary) 5px,transparent 6px)}
+.sec{font-size:14px;font-weight:600;color:var(--primary);padding:12px 8px 4px}
 .dialog{margin:auto 32px;background:var(--surfaceContainerHigh);border-radius:28px;padding:24px;width:100%}
 .dialog h3{font-size:24px;line-height:30px;margin-bottom:12px}
 .dialog p{color:var(--onSurfaceVariant)}
@@ -130,21 +129,8 @@ footer{padding:56px 0;font-size:14px;color:var(--onSurfaceVariant)}
 </header>
 <div class="bar"><div>
   <div class="seg" id="theme"><b>Theme</b></div>
-  <div class="seg" id="accent"><b>Accent</b></div>
-  <div class="seg" id="mood"><b>Surfaces</b></div>
 </div></div>
 <main>
-<section>
-  <h2>Choices for you</h2>
-  <p class="lede">Try the switches above, then reply with what you prefer. Saying nothing on a point means the recommendation stands.</p>
-  <div class="asks">
-    <div><h3>Accent colour</h3><ul><li><b>Denim</b> (recommended): familiar next to clothes, clearly different from the red used for errors.</li><li><b>Bottle green</b>: calmer, a bit more like a shop.</li><li><b>Plum</b>: the most personality, competes more with pink and red clothes.</li></ul></div>
-    <div><h3>Surfaces</h3><ul><li><b>Studio</b> (recommended): pure greys, so a cream shirt looks cream.</li><li><b>Linen</b>: warmer and cosier, but it shifts how whites and beiges look.</li></ul></div>
-    <div><h3>Theme</h3><ul><li><b>Follow the phone</b> (recommended).</li><li>Always light: truest colours, glaring at night.</li></ul></div>
-    <div><h3>Building outfits</h3><ul><li><b>Free canvas</b> (recommended, designed below): drag, resize, rotate, layer.</li><li>Fixed slots for top, bottom and shoes: quicker, but no layering of jackets or accessories.</li></ul></div>
-  </div>
-</section>
-
 <section><h2>Screens</h2><p class="lede">Drawn at 360 by 740, one pixel to one Android dp.</p><div class="shots" id="shots"></div></section>
 
 <section>
@@ -223,29 +209,30 @@ const screens=[
 ['Outfit canvas','Drag to move. The bar gives every gesture a button, for one-handed use and screen readers.',status+hdr('New outfit','<div class="btn" style="margin-right:12px">Save</div>','x')+`<div class="body"><div class="canvas">${P('jump',6,6,58)}${P('jeans',36,30,62,0,1)}${P('sneak',8,68,36,-8)}</div><div class="tools">${['flip_to_front','flip_to_back','zoom_out','zoom_in','rotate_right','delete'].map(n=>`<span class="ib">${ic(n)}</span>`).join('')}</div><div class="strip"><span class="add" style="height:96px">${ic('add')}</span>${['tee','trou','coat','boot'].map(tile).join('')}</div></div>`],
 ['Outfits','Each thumbnail is the canvas as you left it.',status+hdr('Outfits',settings)+`<div class="body"><div class="outfits">${looks.map(l=>`<div><div class="canvas">${l[1]}</div><p>${l[0]}</p></div>`).join('')}</div></div>`+fab('New outfit')+nav(1)],
 ['Outfits, first run','If the wardrobe is empty too, the button adds clothes instead.',status+hdr('Outfits',settings)+`<div class="body" style="height:100%"><div class="empty"><div style="display:flex;gap:8px;width:220px;margin-bottom:8px">${['tee','jeans','sneak'].map(tile).join('')}</div><h3>No outfits yet</h3><p>Put pieces from your wardrobe together and save the ones you like.</p><div class="btn">${ic('add')}New outfit</div></div></div>`+nav(1)],
+['Settings','The gear opens this. Theme follows the phone until you choose otherwise.',status+hdr('Settings','',true)+`<div class="body"><div class="sec">Theme</div>${[['Follow phone',1],['Light'],['Dark']].map(([t,on])=>`<div class="row" style="min-height:56px"><span class="radio${on?' on':''}"></span><b>${t}</b></div>`).join('')}<div class="sec" style="margin-top:12px;border-top:1px solid var(--outlineVariant);padding-top:20px">Your data</div><div class="row">${ic('download')}<div><b>Backup and restore</b><p>Save a copy or bring one back</p></div></div></div>`],
 ['Backup','Export and restore, with plain progress.',status+hdr('Backup','',true)+`<div class="body busy"><div class="card"><h3>Export everything</h3><p>Your clothes and outfits exist only on this phone. Save a copy somewhere else now and then.</p><div class="progress"><i></i></div><p style="margin:8px 0 0">Saving 34 of 86 photos</p></div><div class="card"><h3>Restore from a backup</h3><p>Replaces everything in the app with the contents of a backup file.</p><div class="btn out">${ic('upload_file')}Choose backup file</div></div></div>`],
 ['Restore confirmation','Says exactly what gets replaced.',status+hdr('Backup','',true)+`<div class="scrim"><div class="dialog"><h3>Replace your wardrobe?</h3><p>The 86 items and 12 outfits on this phone will be replaced by 71 items and 9 outfits from the backup.</p><div class="actions"><div class="btn text">Cancel</div><div class="btn">Replace</div></div></div></div>`],
 ['Restore failed','What happened, what is safe, what to do.',status+hdr('Backup','',true)+`<div class="body"><div class="card err"><h3>Couldn’t restore that file</h3><p>It is damaged or is not a wardrobe backup. Nothing on this phone has changed.</p><div class="btn" style="background:var(--onErrorContainer);color:var(--errorContainer)">Choose another file</div></div></div>`],
 ['Deleting an outfit','Small actions can be undone from a snackbar.',status+hdr('Outfits',settings)+`<div class="body"><div class="outfits">${looks.slice(0,3).map(l=>`<div><div class="canvas">${l[1]}</div><p>${l[0]}</p></div>`).join('')}</div></div><div class="snack">Outfit deleted<b>Undo</b></div>`+nav(1)],
 ];
 
-const state={theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',accent:'denim',mood:'studio',halo:'on'};
+const state={theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',halo:'on'};
 try{Object.assign(state,JSON.parse(localStorage.getItem('wardrobe-preview')||'{}'))}catch(e){}
-const opts={theme:[['light','Light'],['dark','Dark']],accent:[['denim','Denim'],['bottle','Bottle green'],['plum','Plum']],mood:[['studio','Studio'],['linen','Linen']],halo:[['on','On'],['off','Off']]};
+const opts={theme:[['light','Light'],['dark','Dark']],halo:[['on','On'],['off','Off']]};
 const vars=c=>Object.entries(c).map(([k,v])=>`--${k}:${v}`).join(';');
 
 function colours(){
-  const c=T.schemes[state.mood][state.accent][state.theme];
+  const c=T.color[state.theme];
   document.documentElement.style.cssText=vars(c)+`;color-scheme:${state.theme}`;
   const pairs=[['surface','onSurface'],['surfaceContainer','onSurfaceVariant'],['primary','onPrimary'],['primaryContainer','onPrimaryContainer'],['error','onError'],['errorContainer','onErrorContainer'],['inverseSurface','inverseOnSurface'],['garmentMat','onSurface'],['outline','surface']];
   $('#swatches').innerHTML=pairs.map(([b,f])=>`<div class="swatch" style="background:${c[b]};color:${c[f]}"><b>${b}</b>${c[b]}</div>`).join('');
   $('#test').className='test'+(state.halo==='off'?' nohalo':'');
-  $('#test').innerHTML=['light','dark'].map(t=>{const s=T.schemes[state.mood][state.accent][t];return `<div class="pane" style="${vars(s)};background:${s.surface};color:${s.onSurface}"><h3>${t==='light'?'Light':'Dark'} theme</h3>${['tee','trousers','shoes'].map((k,r)=>`<div class="grid">${['#f7f7f5','#d6d6d6','#808080','#1d2a47','#161616'].map(col=>`<div class="tile">${g(['tee','trousers','sneaker'][r],col)}</div>`).join('')}</div>`).join('')}</div>`}).join('');
+  $('#test').innerHTML=['light','dark'].map(t=>{const s=T.color[t];return `<div class="pane" style="${vars(s)};background:${s.surface};color:${s.onSurface}"><h3>${t==='light'?'Light':'Dark'} theme</h3>${['tee','trousers','shoes'].map((k,r)=>`<div class="grid">${['#f7f7f5','#d6d6d6','#808080','#1d2a47','#161616'].map(col=>`<div class="tile">${g(['tee','trousers','sneaker'][r],col)}</div>`).join('')}</div>`).join('')}</div>`}).join('');
   for(const k in opts)document.querySelectorAll(`#${k} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===state[k]));
 }
 for(const k in opts)for(const [v,l] of opts[k]){
   const b=document.createElement('button');b.dataset.v=v;
-  b.innerHTML=(k==='accent'?`<span class="dot" style="background:${T.schemes.studio[v].light.primary}"></span>`:'')+l;
+  b.textContent=l;
   b.onclick=()=>{state[k]=v;try{localStorage.setItem('wardrobe-preview',JSON.stringify(state))}catch(e){}colours()};
   $('#'+k).append(b);
 }

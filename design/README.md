@@ -17,16 +17,18 @@ A sideloaded Android app (Kotlin, Jetpack Compose, Material 3) that keeps a ward
 
 After changing a token: `python3 design/tools/build.py` (add the path to the `rounded/` folder of `@material-symbols/svg-400` only when adding icons).
 
-## Open decisions
+## Decisions
 
-| Decision | Recommendation | Alternatives |
-| --- | --- | --- |
-| Accent | Denim `#2A4C8F` | Bottle green `#1D6349`, Plum `#7A2E5D` |
-| Surfaces | Studio (pure grey) | Linen (warm grey) |
-| Theme | Follow the phone | Always light |
-| Outfit building | Free canvas | Fixed top/bottom/shoes slots |
+Confirmed by the user:
 
-The plan these screens follow has not yet been confirmed.
+| Decision | Choice |
+| --- | --- |
+| Accent | Denim `#2A4C8F` |
+| Surfaces | Studio (pure grey) |
+| Theme | Follows the phone, with a switch in Settings |
+| Outfit building | Free canvas |
+
+The rest of the app plan these screens follow has not yet been confirmed.
 
 ## To settle before building
 

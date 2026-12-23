@@ -22,16 +22,6 @@ NEUTRALS = {
                      onSurface="#E7E7E7", onSurfaceVariant="#C4C4C4", outline="#909090", outlineVariant="#474747",
                      inverseSurface="#E7E7E7", inverseOnSurface="#2F2F2F", garmentMat="#505050"),
     },
-    "linen": {
-        "light": dict(surface="#FBF9F6", surfaceContainerLowest="#FFFFFF", surfaceContainerLow="#F6F3EE",
-                      surfaceContainer="#F1EDE7", surfaceContainerHigh="#EBE7E0", surfaceContainerHighest="#E5E0D9",
-                      onSurface="#1F1B16", onSurfaceVariant="#4C463D", outline="#7A7267", outlineVariant="#CFC7BA",
-                      inverseSurface="#34302A", inverseOnSurface="#F6F0E8", garmentMat="#DCD6CC"),
-        "dark": dict(surface="#15130F", surfaceContainerLowest="#0F0D0A", surfaceContainerLow="#1D1B17",
-                     surfaceContainer="#221F1B", surfaceContainerHigh="#2C2925", surfaceContainerHighest="#37342F",
-                     onSurface="#EAE4DB", onSurfaceVariant="#CCC4B8", outline="#968E82", outlineVariant="#4C463D",
-                     inverseSurface="#EAE4DB", inverseOnSurface="#34302A", garmentMat="#545048"),
-    },
 }
 ACCENTS = {
     "denim": {
@@ -40,18 +30,6 @@ ACCENTS = {
         "dark": dict(primary="#AFC6F5", onPrimary="#0E2654", primaryContainer="#28416F", onPrimaryContainer="#D9E3F8",
                      inversePrimary="#2A4C8F"),
     },
-    "bottle": {
-        "light": dict(primary="#1D6349", onPrimary="#FFFFFF", primaryContainer="#CDEBDD", onPrimaryContainer="#06301F",
-                      inversePrimary="#8FD5B5"),
-        "dark": dict(primary="#8FD5B5", onPrimary="#063323", primaryContainer="#1F4D3B", onPrimaryContainer="#CDEBDD",
-                     inversePrimary="#1D6349"),
-    },
-    "plum": {
-        "light": dict(primary="#7A2E5D", onPrimary="#FFFFFF", primaryContainer="#F6D9E8", onPrimaryContainer="#3D0B2A",
-                      inversePrimary="#F0B0D2"),
-        "dark": dict(primary="#F0B0D2", onPrimary="#47102F", primaryContainer="#63294D", onPrimaryContainer="#F6D9E8",
-                     inversePrimary="#7A2E5D"),
-    },
 }
 FIXED = {
     "light": dict(error="#B3261E", onError="#FFFFFF", errorContainer="#F9DEDC", onErrorContainer="#410E0B",
@@ -59,7 +37,7 @@ FIXED = {
     "dark": dict(error="#F2B8B5", onError="#601410", errorContainer="#8C1D18", onErrorContainer="#F9DEDC",
                  scrim="#000000", garmentHalo="#00000080", garmentRim="#FFFFFF4D"),
 }
-DEFAULT = ("studio", "denim")
+MOOD, ACCENT = "studio", "denim"
 
 
 def scheme(mood, accent, theme):
@@ -95,19 +73,17 @@ PAIRS += [("primary", "garmentMat", 3.0)]  # selection frame and handles on the 
 
 def check():
     bad = []
-    for mood in NEUTRALS:
-        for accent in ACCENTS:
-            for theme in ("light", "dark"):
-                c = scheme(mood, accent, theme)
-                for f, b, need in PAIRS:
-                    r = ratio(c[f], c[b])
-                    if r < need:
-                        bad.append(f"{mood}/{accent}/{theme}: {f} on {b} = {r:.2f} (needs {need})")
-    print(f"{len(PAIRS)} pairs x {len(NEUTRALS) * len(ACCENTS) * 2} schemes, {len(bad)} failing")
-    print("\n".join(bad))
-    print("Garment against mat (studio):")
     for theme in ("light", "dark"):
-        mat = NEUTRALS["studio"][theme]["garmentMat"]
+        c = scheme(MOOD, ACCENT, theme)
+        for f, b, need in PAIRS:
+            r = ratio(c[f], c[b])
+            if r < need:
+                bad.append(f"{theme}: {f} on {b} = {r:.2f} (needs {need})")
+    print(f"{len(PAIRS)} pairs x 2 themes, {len(bad)} failing")
+    print("\n".join(bad))
+    print("Garment against mat:")
+    for theme in ("light", "dark"):
+        mat = NEUTRALS[MOOD][theme]["garmentMat"]
         for name, col in (("white", "#F7F7F5"), ("black", "#161616")):
             print(f"  {theme:5} {name}: {ratio(col, mat):.2f}:1")
     return not bad
@@ -165,13 +141,12 @@ def main():
     else:
         paths = json.loads(js_file.read_text().split("=", 1)[1].rstrip(";\n"))["icons"]
     tokens = {
-        "color": {t: scheme(*DEFAULT, t) for t in ("light", "dark")},
+        "color": {t: scheme(MOOD, ACCENT, t) for t in ("light", "dark")},
         "type": {k: dict(zip(("family", "size", "lineHeight", "weight", "tracking"), v)) for k, v in TYPE.items()},
         "spacing": SPACING, "shape": SHAPE, "elevation": ELEVATION, "motion": MOTION, "size": SIZE,
     }
     (ROOT / "tokens.json").write_text(json.dumps(tokens, indent=2) + "\n")
-    all_schemes = {m: {a: {t: scheme(m, a, t) for t in ("light", "dark")} for a in ACCENTS} for m in NEUTRALS}
-    js_file.write_text("window.TOKENS=" + json.dumps({**tokens, "schemes": all_schemes, "icons": paths}) + ";\n")
+    js_file.write_text("window.TOKENS=" + json.dumps({**tokens, "icons": paths}) + ";\n")
     sys.exit(0 if check() else 1)
 
 

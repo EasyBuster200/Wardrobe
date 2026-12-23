@@ -31,6 +31,10 @@ Against the mat, a white garment has only 1.3:1 in light theme and a black one 2
 
 Original photos kept without background removal are centre-cropped to fill the tile, with no halo.
 
+## Theme
+
+Settings offers three choices: **Follow phone** (default), **Light**, **Dark**. The choice is saved on the phone (DataStore), applies at once, and drives the status and navigation bar icon colour too. On API 31+ also pass it to `UiModeManager.setApplicationNightMode`, so the splash screen matches.
+
 ## Type
 
 Bricolage Grotesque for `display*`, `headline*`, `titleLarge`. Instrument Sans for the rest. Both are variable TTFs in `res/font`, weights set with `FontVariation` (API 26+). Sentence case everywhere. Text scales with the system font size; no fixed-height text containers.
@@ -70,7 +74,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 
 | Component | Compose | Notes |
 | --- | --- | --- |
-| Top bar | `TopAppBar` | 64dp. Settings icon on top-level screens opens Backup |
+| Top bar | `TopAppBar` | 64dp. Settings icon on top-level screens opens Settings |
 | Navigation | `NavigationBar` | Two items: Wardrobe, Outfits |
 | Add | `ExtendedFloatingActionButton` | Collapses to icon on scroll. Grid has 88dp bottom padding |
 | Category filter | `LazyRow` of `FilterChip` | Single choice, starts on All. Selected shows a check, not colour alone |
@@ -80,6 +84,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Text field | `OutlinedTextField` | Notes, outfit name |
 | Colour swatch | custom | 32dp circle in 48dp target, ring when selected, announced by colour name. Wraps if needed |
 | Season | `FilterChip` in `FlowRow` | Multiple choice |
+| Theme choice | `RadioButton` rows | Whole 56dp row is the target (`selectable`) |
 | Dialog | `AlertDialog` | Destructive confirm uses `error` |
 | Snackbar | `SnackbarHost` | Undo for deleting an outfit |
 
@@ -93,6 +98,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Item | Large cutout, facts, edit, delete | | | Delete dialog names the outfits that lose it |
 | Outfit canvas | Canvas, tool bar, wardrobe strip | Hint on canvas: "Tap clothes below to add them" | | Leaving with changes: "Discard changes?" |
 | Outfits | Grid, New outfit | "No outfits yet". With no clothes either, button reads Add clothes | As Wardrobe | |
+| Settings | Theme choice, Backup and restore row | | | |
 | Backup | Export card, Restore card | | Determinate progress with count; Back asks before cancelling | "Couldn't restore that file... Nothing on this phone has changed." Export failure: "Couldn't save the backup. Choose another location." |
 
 Restore always confirms with counts from both sides. Restore must be all-or-nothing so the error text stays true. After export: snackbar "Backup saved".
@@ -109,7 +115,7 @@ The preview draws the main states. Empty filter, unreadable image, storage full,
 
 ## Accessibility
 
-- Text at least 4.5:1, outlines and selection at least 3:1. `tools/build.py` checks this for every accent, surface set and theme.
+- Text at least 4.5:1, outlines and selection at least 3:1. `tools/build.py` checks this in both themes.
 - Touch targets at least 48dp, including chips (32dp visual) and handles.
 - Garments are announced by category, colour and notes, for example "Tops, brown, wool jumper".
 - Canvas pieces expose TalkBack custom actions: move left, right, up, down, and every tool bar action.
@@ -119,7 +125,12 @@ The preview draws the main states. Empty filter, unreadable image, storage full,
 
 ```kotlin
 @Composable
-fun WardrobeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun WardrobeTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
     val colors = if (dark) DarkColors else LightColors          // darkColorScheme / lightColorScheme from tokens.json
     val extra = if (dark) DarkGarment else LightGarment         // garmentMat, garmentHalo, garmentRim
     CompositionLocalProvider(LocalGarmentColors provides extra) {
