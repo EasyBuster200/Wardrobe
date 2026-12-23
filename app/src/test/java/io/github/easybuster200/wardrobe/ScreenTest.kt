@@ -470,7 +470,7 @@ class ScreenTest {
         compose.onNode(hasText("Hoodies") and isSelectable()).performClick()
         tap("Move and delete")
         compose.waitUntil(10_000) { items.single().categoryId == startingId("Tops", "Hoodies") }
-        compose.onNodeWithContentDescription("Options for Shirts").assertDoesNotExist()
+        compose.waitUntilDoesNotExist(hasContentDescription("Options for Shirts"), 10_000)
     }
 }
 

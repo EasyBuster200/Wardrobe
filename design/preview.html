@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wardrobe app design system</title>
+<link rel="icon" href="logo/web/favicon.svg" type="image/svg+xml">
 <meta name="claude:search" content="A design preview for an offline Android wardrobe app. Switch between light and dark and see the app screens, how light and dark clothes read, and the design tokens.">
 <style>
 @font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage_grotesque.ttf);font-weight:200 800}
@@ -63,7 +64,7 @@ svg.i{width:24px;height:24px;fill:currentColor}
 .empty{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:0 24px}
 .empty h3{font-size:24px;line-height:30px}
 .empty p{color:var(--onSurfaceVariant);font-size:16px;line-height:24px}
-.rail{width:180px;height:120px;margin-bottom:8px;stroke:var(--outline);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.logo{width:96px;height:96px;margin-bottom:8px;background:var(--logo) center/contain no-repeat}
 .hero{height:360px;border-radius:16px;background:var(--garmentMat);padding:24px;position:relative}
 .scrim{position:absolute;inset:0;background:#0007;display:flex}
 .sheet{margin-top:auto;width:100%;background:var(--surfaceContainerLow);border-radius:28px 28px 0 0;padding:12px 16px 24px}
@@ -200,7 +201,7 @@ const looks=[
 
 const screens=[
 ['Wardrobe','Clothes fill the screen with no labels. Filter by category, add with one button.',wardrobe],
-['Wardrobe, first run','Empty screens say what to do next.',status+hdr('Wardrobe',settings)+`<div class="body" style="height:100%"><div class="empty"><svg class="rail" viewBox="0 0 180 120"><path d="M10 14h160M90 14v18q0 10-10 12M80 44q-6 0-6 7M80 44L38 80q-6 8 4 8h76q10 0 4-8z"/></svg><h3>No clothes yet</h3><p>Take a photo of something on a plain background that contrasts with it. It stays on this phone.</p><div class="btn">${ic('photo_camera')}Take a photo</div><div class="btn text">Choose from gallery</div></div></div>`+nav(0)],
+['Wardrobe, first run','Empty screens say what to do next.',status+hdr('Wardrobe',settings)+`<div class="body" style="height:100%"><div class="empty"><div class="logo"></div><h3>No clothes yet</h3><p>Take a photo of something on a plain background that contrasts with it. It stays on this phone.</p><div class="btn">${ic('photo_camera')}Take a photo</div><div class="btn text">Choose from gallery</div></div></div>`+nav(0)],
 ['Add clothes','A bottom sheet keeps the wardrobe in view.',wardrobe+`<div class="scrim"><div class="sheet"><div class="handle"></div><div class="row">${ic('photo_camera')}<div><b>Take a photo</b><p>Opens your camera</p></div></div><div class="row">${ic('photo_library')}<div><b>Choose from gallery</b><p>Use a photo you already have</p></div></div></div></div>`],
 ['Removing the background','Loading, on the phone itself. You can skip the wait.',status+hdr('New item','','x')+`<div class="body busy"><div class="hero" style="background:#8c7b69;border-radius:16px">${it('jump','filter:none')}</div><div class="progress" style="margin:24px 0 16px"><i></i></div><h3>Removing the background</h3><p style="color:var(--onSurfaceVariant)">This takes a few seconds.</p></div><div class="foot"><div class="btn out">Keep original photo</div></div>`],
 ['Item details','Only the category is required.',status+hdr('New item','','x')+`<div class="body"><div class="hero" style="height:224px;padding:16px">${it('jump')}</div><div class="lbl">Category</div><div class="wrap">${chip('Tops',1)}${['Bottoms','Shoes','Outerwear','Accessories'].map(t=>chip(t)).join('')}</div><div class="lbl">Colour, optional</div><div style="display:flex;margin:0 -4px">${['#f7f7f5','#171717','#888','#2a4c8f','#b98b58','#9d3b35','#557a50'].map((c,i)=>`<span class="sw${i==4?' on':''}" ><i style="background:${c}"></i></span>`).join('')}</div><div class="lbl">Season, optional</div><div class="wrap">${['Spring','Summer','Autumn','Winter'].map(t=>chip(t)).join('')}</div></div><div class="foot"><div class="btn">Save item</div></div>`],
@@ -223,7 +224,7 @@ const vars=c=>Object.entries(c).map(([k,v])=>`--${k}:${v}`).join(';');
 
 function colours(){
   const c=T.color[state.theme];
-  document.documentElement.style.cssText=vars(c)+`;color-scheme:${state.theme}`;
+  document.documentElement.style.cssText=vars(c)+`;color-scheme:${state.theme};--logo:url(logo/svg/wardrobe-symbol-${state.theme==='dark'?'white':'denim'}.svg)`;
   const pairs=[['surface','onSurface'],['surfaceContainer','onSurfaceVariant'],['primary','onPrimary'],['primaryContainer','onPrimaryContainer'],['error','onError'],['errorContainer','onErrorContainer'],['inverseSurface','inverseOnSurface'],['garmentMat','onSurface'],['outline','surface']];
   $('#swatches').innerHTML=pairs.map(([b,f])=>`<div class="swatch" style="background:${c[b]};color:${c[f]}"><b>${b}</b>${c[b]}</div>`).join('');
   $('#test').className='test'+(state.halo==='off'?' nohalo':'');

@@ -163,6 +163,15 @@ def main():
         '    android:viewportWidth="108" android:viewportHeight="108">\n'
         f'    <path android:fillColor="#FFFFFFFF" android:pathData="{icon}"/>\n</vector>\n')
 
+    # The symbol inside the app, for light and dark surfaces.
+    for colour in ("denim", "white"):
+        (ROOT / f"app/src/main/res/drawable/logo_symbol_{colour}.xml").write_text(
+            '<!-- The hanging W. Written by design/logo/build.py -->\n'
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    android:width="96dp" android:height="96dp"\n'
+            '    android:viewportWidth="256" android:viewportHeight="256">\n'
+            f'    <path android:fillColor="{COLOURS[colour]}" android:pathData="{centred(spec(colour), 256, 1)}"/>\n</vector>\n')
+
 
 if __name__ == "__main__":
     main()

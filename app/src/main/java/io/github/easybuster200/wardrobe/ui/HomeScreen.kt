@@ -191,7 +191,7 @@ fun HomeScreen(onAdd: (List<Uri>) -> Unit, onItem: (Long) -> Unit, onOutfit: (Lo
             if (tab == 0) {
                 if (all.isEmpty()) {
                     EmptyState("No clothes yet", "Photograph a piece of clothing to start your wardrobe.",
-                        "Take a photo" to picker.camera, "Choose from gallery" to picker.gallery)
+                        "Take a photo" to picker.camera, "Choose from gallery" to picker.gallery, logo = true)
                 } else {
                     if (searching) SearchField("Search your clothes", query) { query = it }
                     else if (backupTimes?.isBackupDue(all, outfits.orEmpty(), System.currentTimeMillis()) == true) {

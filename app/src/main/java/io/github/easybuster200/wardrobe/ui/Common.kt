@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -250,14 +251,21 @@ fun Screen(
     ) { padding -> content(Modifier.padding(padding)) }
 }
 
+/** [logo] shows the app's logo instead of a hanger, to greet someone whose wardrobe is still empty. */
 @Composable
-fun EmptyState(title: String, body: String, primary: Pair<String, () -> Unit>?, secondary: Pair<String, () -> Unit>? = null) {
+fun EmptyState(title: String, body: String, primary: Pair<String, () -> Unit>?, secondary: Pair<String, () -> Unit>? = null, logo: Boolean = false) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(R.drawable.ic_checkroom), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (logo) {
+            // Two drawings rather than a tint: the white one is thinner, because white on dark looks heavier.
+            val dark = LocalGarmentColors.current == DarkGarment
+            Image(painterResource(if (dark) R.drawable.logo_symbol_white else R.drawable.logo_symbol_denim), null, Modifier.size(96.dp))
+        } else {
+            Icon(painterResource(R.drawable.ic_checkroom), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         primary?.let { (label, action) -> Button(action, Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 48.dp)) { Text(label) } }

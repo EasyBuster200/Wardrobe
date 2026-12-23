@@ -38,7 +38,7 @@ Denim on the app's dark background has a contrast of only 2.3:1, so use white th
 
 ## Changing it
 
-`build.py` is the source. It writes `svg/`, the SVGs in `web/` and the app icon (`app/src/main/res/drawable/ic_launcher_foreground.xml`). Then `export.js` writes the PNGs and `favicon.ico`.
+`build.py` is the source. It writes `svg/`, the SVGs in `web/` the app icon (`app/src/main/res/drawable/ic_launcher_foreground.xml`) and the symbol shown inside the app (`logo_symbol_denim.xml` and `logo_symbol_white.xml`, next to it). Then `export.js` writes the PNGs and `favicon.ico`.
 
 ```
 pip install fonttools
