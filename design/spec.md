@@ -102,7 +102,7 @@ Easing: standard `(0.2, 0, 0, 1)`, enter `(0.05, 0.7, 0.1, 1)`, exit `(0.3, 0, 0
 | Finding outfits | Search and Filter as on Wardrobe. Words also match the clothes in the outfit, and stay when switching tabs. Filter sheet: occasions and seasons | "Nothing matches", Show all outfits | | |
 | Outfits with this | On Item: a row of its outfits, then New outfit with this, which opens the canvas with the piece on it | Only the button | | |
 | Outfit picture | Share picture or Save picture in an outfit's menu. 1080 x 1440 PNG on the light mat. Saving needs Android 10 | | | "Couldn't make the picture. Try again." |
-| Update | Over Wardrobe, Outfits and Settings only. "Update available" with version and size, Later or Download, which opens the browser. Later asks again after a day | Settings: "You have the latest version" | | The daily check fails silently. Settings: "Couldn't check" |
+| Update | Over Wardrobe, Outfits and Settings only. "Update available", Later or Update. "Allow updates" first if Android needs it. Then Android's install screen. Later asks again after a day | Settings: "You have the latest version" | Download progress with Cancel | "Update not installed" with the reason: Later, Try again or Open release page. The daily check fails silently |
 | Item | Large cutout, facts, edit, delete | | | Delete dialog names the outfits that lose it |
 | Outfit canvas | Canvas, tool bar, wardrobe strip | Hint on canvas: "Tap clothes below to add them" | | Leaving with changes: "Discard changes?" |
 | Outfits | Grid, New outfit | "No outfits yet". With no clothes either, button reads Add clothes | As Wardrobe | |

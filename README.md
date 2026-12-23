@@ -19,7 +19,7 @@ It removes the background from each photo on the phone itself. There is no accou
 - **Build outfits** on a free canvas: drag, resize, rotate and layer pieces, then save them with occasions and seasons to find them by.
 - **Share an outfit** as a picture, or save it to your gallery.
 - **Back up** everything to one zip file, and restore from it. The app reminds you when it has been a month.
-- **Hear about new versions** in the app, which opens the download for you.
+- **Update** from inside the app.
 
 ## Install
 
@@ -27,16 +27,16 @@ You need Android 8.0 or later. The app isn't on Google Play.
 
 1. On your phone, open the [latest release](https://github.com/EasyBuster200/wardrobe/releases/latest) and download the `.apk` file.
 2. Open the file. If Android asks, allow your browser to install apps.
-3. The app tells you about later versions and opens the download in your browser. Open the file to install it over the old version, then delete it. You can also look under **Settings > Check for updates**.
+3. Later versions are offered in the app: tap **Update** and confirm when Android asks. The first time, Android wants you to allow Wardrobe to install apps. You can also look under **Settings > Check for updates**.
 
-To update from a version before 1.2, download the new APK the same way and install it over the old app. Your wardrobe is kept.
+To update from a version before 1.3.1, download the new APK the same way and install it over the old app. Your wardrobe is kept.
 
 Your clothes and outfits exist only on your phone, so export a backup now and then under **Settings > Backup and restore**.
 Uninstalling the app deletes them.
 
 ## Privacy
 
-The app uses the internet only to ask GitHub whether there is a new version.
+The app uses the internet only to ask GitHub whether there is a new version, and to download it.
 Pictures leave the phone only when you share or back them up yourself. The app collects nothing, and has no ads or tracking.
 
 ## Build it yourself
@@ -58,7 +58,7 @@ It is written in Kotlin with Jetpack Compose. The code is in `app/src/main/java/
 | `data` | Database, settings, backups and filters |
 | `image` | Reading photos and removing backgrounds |
 | `ui` | Screens |
-| `update` | Finding new versions |
+| `update` | Finding, downloading and checking new versions |
 
 More: [design](design/README.md), [releases and signing](docs/signing.md) and [future features](docs/future-features.md).
 

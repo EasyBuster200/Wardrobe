@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        (application as WardrobeApp).updater.removeOldDownloads()
         val repository = (application as WardrobeApp).repository
         setContent {
             val mode by repository.themeMode.collectAsState(initial = null)

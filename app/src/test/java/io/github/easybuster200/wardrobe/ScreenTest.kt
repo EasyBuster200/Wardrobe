@@ -44,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
@@ -241,7 +242,7 @@ class ScreenTest {
 
     @Test fun offersAnUpdateOverTheWardrobeAndAnswersInSettings() {
         fun show(state: UpdateState) = compose.runOnUiThread { app.updater.state = state }
-        val release = Release("9.0.0", "https://example.com/wardrobe.apk", 47_000_000)
+        val release = Release("9.0.0", "https://example.com/wardrobe.apk", 47_000_000, null, "https://example.com/page")
         await("No clothes yet")
         show(UpdateState.Available(release))
         await("Update available")
@@ -249,12 +250,34 @@ class ScreenTest {
         tap("Later")
         compose.waitUntilDoesNotExist(hasText("Update available"), 10_000)
 
-        show(UpdateState.Available(release))
-        await("Download")
-        tap("Download")
-        val opened = shadowOf(compose.activity).nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW to release.url, opened.action to opened.dataString)
-        compose.waitUntilDoesNotExist(hasText("Update available"), 10_000)
+        val phone = shadowOf(compose.activity)
+        show(UpdateState.NeedsPermission(release))
+        await("Allow updates")
+        tap("Open settings")
+        assertEquals("android.settings.MANAGE_UNKNOWN_APP_SOURCES" to "package:${app.packageName}", phone.nextStartedActivity.let { it.action to it.dataString })
+
+        show(UpdateState.Downloading(release, 0.4f))
+        await("Downloading the update")
+        tap("Cancel")
+        compose.waitUntilDoesNotExist(hasText("Downloading the update"), 10_000)
+
+        // Android's installer opens by itself, once, and may read the file.
+        val file = File(app.cacheDir, "updates/test.apk").apply { parentFile!!.mkdirs(); writeText("apk") }
+        show(UpdateState.Ready(release, file))
+        await("Ready to install")
+        val opened = phone.nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW to "application/vnd.android.package-archive", opened.action to opened.type)
+        assertEquals("content://${app.packageName}.files/updates/test.apk", opened.dataString)
+        assertTrue(opened.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertNull(phone.nextStartedActivity)
+        tap("Install")
+        assertEquals(opened.data, phone.nextStartedActivity.data)
+
+        show(UpdateState.Failed(release, "Couldn't download the update."))
+        await("Open release page")
+        shot("update-failed")
+        tap("Open release page")
+        assertEquals(release.page, phone.nextStartedActivity.dataString)
 
         compose.onNodeWithContentDescription("Settings").performClick()
         await("Check for updates")
