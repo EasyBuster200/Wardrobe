@@ -38,6 +38,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -119,7 +120,9 @@ fun DrawScope.drawGarment(garment: Garment, colors: GarmentColors, left: Float, 
 fun GarmentImage(file: File, cutout: Boolean, modifier: Modifier = Modifier, side: Int = 480) {
     val state = rememberGarment(file, cutout, side)
     val colors = LocalGarmentColors.current
-    Box(modifier, contentAlignment = Alignment.Center) {
+    // A photo that keeps its background is clipped to the mat's rounded corners.
+    val shaped = if (cutout) modifier else modifier.clip(MaterialTheme.shapes.medium)
+    Box(shaped, contentAlignment = Alignment.Center) {
         if (state.failed) {
             Icon(painterResource(R.drawable.ic_warning), "Picture can't be read", tint = MaterialTheme.colorScheme.onSurface)
         }

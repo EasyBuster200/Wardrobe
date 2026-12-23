@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
@@ -37,7 +38,13 @@ object Images {
 
     fun save(bitmap: Bitmap, file: File) {
         val format = if (file.extension == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-        file.outputStream().use { if (!bitmap.compress(format, 90, it)) throw IOException("Couldn't write ${file.name}") }
+        // JPEG has no transparency, so put see-through pictures on white rather than black.
+        val opaque = if (format == Bitmap.CompressFormat.JPEG && bitmap.hasAlpha()) {
+            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {
+                Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(bitmap, 0f, 0f, null) }
+            }
+        } else bitmap
+        file.outputStream().use { if (!opaque.compress(format, 90, it)) throw IOException("Couldn't write ${file.name}") }
     }
 
     /** The largest power of two that still leaves the longer side at least [target] pixels. */
