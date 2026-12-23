@@ -1,4 +1,9 @@
-# Wardrobe
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/svg/wardrobe-horizontal-white.svg">
+    <img src="design/logo/svg/wardrobe-horizontal-denim.svg" width="360" alt="Wardrobe">
+  </picture>
+</h1>
 
 An Android app for keeping photos of your clothes and putting outfits together from them.
 It removes the background from each photo on the phone itself. There is no account, and your clothes are never uploaded.

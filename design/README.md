@@ -13,6 +13,7 @@ A sideloaded Android app (Kotlin, Jetpack Compose, Material 3) that keeps a ward
 | [preview.html](preview.html) | Clickable preview; open in a browser from this folder |
 | `fonts/` | Bricolage Grotesque and Instrument Sans variable TTFs, with OFL licences |
 | `icons/` | Material Symbols Rounded as Android vector drawables, with licence |
+| [logo/](logo/README.md) | Logo and app icon: files, usage guide and their source |
 | [tools/build.py](tools/build.py) | Source of the colour values; regenerates tokens and checks contrast |
 
 After changing a token: `python3 design/tools/build.py` (add the path to the `rounded/` folder of `@material-symbols/svg-400` only when adding icons).

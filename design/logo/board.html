@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1600">
+<title>Wardrobe logo board</title>
+<style>
+@font-face{font-family:Bricolage;src:url(../fonts/bricolage_grotesque.ttf);font-weight:200 800}
+@font-face{font-family:Instrument;src:url(../fonts/instrument_sans.ttf);font-weight:400 700}
+*{box-sizing:border-box}
+body{margin:0;width:1600px;padding:24px;background:#fafafa;color:#1a1a1a;font:400 18px/1.45 Instrument,sans-serif;
+  display:grid;grid-template-columns:repeat(6,1fr);gap:24px}
+section{border-radius:16px;background:#ececec;position:relative;overflow:hidden;height:440px;display:grid;place-items:center}
+.w6{grid-column:span 6}.w3{grid-column:span 3}.w2{grid-column:span 2}.w4{grid-column:span 4}
+.denim{background:#2a4c8f;color:#fff}.white{background:#fff}.dark{background:#121212;color:#fff}
+.cap{position:absolute;left:28px;bottom:22px;margin:0}
+img,svg{display:block}
+.phone{width:330px;height:560px;border-radius:44px;background:#d5d8de;border:10px solid #1a1a1a;position:absolute;top:56px;left:70px;
+  padding:52px 22px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px 14px;align-content:start}
+.phone i{aspect-ratio:1;border-radius:50%;background:#b9bec8}
+.app{aspect-ratio:1;border-radius:50%;background:#2a4c8f;display:grid;place-items:center}
+.app img{width:64%}
+.set{position:absolute;right:76px;top:44px;display:grid;grid-template-columns:128px 128px;gap:24px}
+.set div{width:128px;height:128px;display:grid;place-items:center}
+.set img{width:82px}
+.label{width:330px;height:190px;background:#fff;border-radius:4px;display:grid;place-items:center;position:relative;
+  box-shadow:0 2px 4px #0002}
+.label:before,.label:after{content:"";position:absolute;top:14px;bottom:14px;border-left:3px dashed #2a4c8f}
+.label:before{left:12px}.label:after{right:12px}
+.readme{width:660px;background:#fff;border-radius:12px 12px 0 0;align-self:end;height:350px;padding:44px 48px}
+.readme p{margin:26px 0 0}
+.sizes{display:flex;align-items:end;gap:40px}
+.sizes figure{margin:0;display:grid;justify-items:center;gap:12px;font-size:16px}
+</style>
+<section class="w6 white" style="height:560px"><img src="svg/wardrobe-horizontal-denim.svg" width="940" alt="Wardrobe"></section>
+<section class="w3">
+  <svg viewBox="-30 -14 316 284" width="450" id="grid" role="img" aria-label="Construction"></svg>
+  <p class="cap">Every diagonal is 60°. Two equal circles make the hook.</p>
+</section>
+<section class="w3 denim"><img src="svg/wardrobe-stacked-white.svg" width="430" alt="Wardrobe"></section>
+<section class="w4">
+  <div class="phone"><i></i><i></i><i></i><i></i><i></i><div class="app"><img src="svg/wardrobe-symbol-white.svg" alt=""></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="set">
+    <div style="background:#2a4c8f;border-radius:50%"><img src="svg/wardrobe-symbol-white.svg" alt=""></div>
+    <div style="background:#2a4c8f;border-radius:36px"><img src="svg/wardrobe-symbol-white.svg" alt=""></div>
+    <div style="background:#dce1ec;border-radius:50%"><img src="svg/wardrobe-symbol-black.svg" style="opacity:.82" alt=""></div>
+    <div style="background:#26355a;border-radius:50%"><img src="svg/wardrobe-symbol-white.svg" style="opacity:.88" alt=""></div>
+  </div>
+  <p style="position:absolute;right:16px;bottom:22px;margin:0;width:340px">The phone picks the shape. The lower two are examples of themed icons.</p>
+</section>
+<section class="w2"><div class="label"><img src="svg/wardrobe-stacked-denim.svg" width="190" alt="Wardrobe"></div></section>
+<section class="w3"><div class="readme"><img src="svg/wardrobe-horizontal-denim.svg" width="330" alt="Wardrobe"><p>An Android app for keeping photos of your clothes and putting outfits together from them. It removes the background from each photo on the phone itself.</p></div></section>
+<section class="w3 white"><div class="sizes" id="sizes"></div><p class="cap">At 24 px and below, a thicker drawing with a more open hook</p></section>
+<script>
+  // The construction: outline, then the two circles and the 60 degree lines on top.
+  const cy=67.88, x=128, r=27, c2=[x+r, cy+r*Math.sqrt(3)];
+  document.getElementById('grid').innerHTML=`<image href="svg/wardrobe-symbol-denim.svg" width="256" height="256" opacity=".28"/>
+   <g fill="none" stroke="#2a4c8f" stroke-width="1.25"><circle cx="${x}" cy="${cy}" r="${r}"/><circle cx="${c2[0]}" cy="${c2[1]}" r="${r}"/>
+   <path d="M121.0 112.9L187.0 227.2"/><path d="M173.0 227.2L245.0 102.5"/><path d="M135.0 112.9L69.0 227.2"/><path d="M83.0 227.2L11.0 102.5"/></g>`;
+  document.getElementById('sizes').innerHTML=[96,48,32,24,16].map(n=>`<figure><img src="svg/wardrobe-symbol${n<=24?'-small':''}-denim.svg" width="${n}" alt="">${n}</figure>`).join('');
+</script>
+</html>
