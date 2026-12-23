@@ -1,0 +1,7 @@
+<resources>
+    <color name="window_background">#FAFAFA</color>
+    <color name="launcher_background">#2A4C8F</color>
+    <style name="Theme.Wardrobe" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
