@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wardrobe app design system</title>
+<meta name="claude:search" content="A clickable design preview for an offline Android wardrobe app. Switch light or dark, accent colour and surface warmth, and see the app screens, how light and dark clothes read, and the design tokens.">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage_grotesque.ttf);font-weight:200 800}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument_sans.ttf);font-weight:400 700}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--surfaceContainerHigh);color:var(--onSurface);font:400 16px/24px "Instrument Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-optical-sizing:auto}
+main,header{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:40px}
+h1{font-size:40px;line-height:44px;letter-spacing:-.5px}
+header p{max-width:62ch;margin-top:12px}
+.bar{position:sticky;top:0;z-index:20;background:var(--surfaceContainerHigh);border-bottom:1px solid var(--outlineVariant);margin-top:24px}
+.bar>div{max-width:1240px;margin:0 auto;padding:8px 20px;display:flex;flex-wrap:wrap;gap:8px 24px}
+.seg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.seg b{font-size:14px;margin-right:4px}
+.seg button{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--outline);background:none;color:inherit;font:600 14px "Instrument Sans",sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
+.seg button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--onPrimary)}
+.dot{width:12px;height:12px;border-radius:99px;border:1px solid #fff8}
+button:focus-visible,a:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+section{padding-top:56px}
+h2{font-size:28px;line-height:34px;margin-bottom:8px}
+h3{font-size:20px;line-height:26px}
+.lede{max-width:68ch;color:var(--onSurfaceVariant);margin-bottom:24px}
+.asks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 32px}
+.asks ul{margin:8px 0 0 18px;font-size:14px;line-height:20px}
+.asks li{margin-bottom:6px}
+.shots{display:flex;flex-wrap:wrap;gap:40px 28px}
+figure{width:360px;max-width:100%}
+figcaption{font-size:14px;line-height:20px;margin-top:12px;color:var(--onSurfaceVariant)}
+figcaption b{display:block;color:var(--onSurface)}
+
+/* phone frame: 1px = 1dp */
+.phone{width:360px;max-width:100%;height:740px;border-radius:32px;background:var(--surface);overflow:hidden;position:relative;display:flex;flex-direction:column;border:1px solid var(--outlineVariant);font-size:14px;line-height:20px}
+.status{height:28px;flex:none}
+.top{height:64px;flex:none;display:flex;align-items:center;padding:0 4px 0 16px;gap:4px}
+.top.back{padding-left:4px}
+.top h3{flex:1;font-size:28px;line-height:34px;font-weight:700}
+.top.back h3{font-size:20px;line-height:26px;font-weight:600}
+.ib{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:99px}
+svg.i{width:24px;height:24px;fill:currentColor}
+.body{flex:1;min-height:0;overflow:hidden;padding:0 16px}
+.chips{display:flex;gap:8px;overflow:hidden;margin:0 -16px 8px;padding:0 16px}
+.chip{height:48px;display:flex;align-items:center;flex:none}
+.chip span{height:32px;display:flex;align-items:center;gap:4px;padding:0 14px;border-radius:8px;border:1px solid var(--outline);font-weight:600;white-space:nowrap}
+.chip.on span{background:var(--secondaryContainer);color:var(--onSecondaryContainer);border-color:transparent;padding-left:8px}
+.chip.on svg.i{width:18px;height:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{aspect-ratio:3/4;border-radius:12px;background:var(--garmentMat);display:grid;place-items:center;padding:8px;overflow:hidden}
+.g{width:100%;height:100%;filter:drop-shadow(0 0 1px var(--garmentRim)) drop-shadow(0 2px 4px var(--garmentHalo));overflow:visible}
+.nohalo .g{filter:none}
+.nav{height:80px;flex:none;background:var(--surfaceContainer);display:flex}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--onSurfaceVariant)}
+.nav i{width:64px;height:32px;border-radius:99px;display:grid;place-items:center}
+.nav .on{color:var(--onSurface)}.nav .on i{background:var(--secondaryContainer);color:var(--onSecondaryContainer)}
+.fab{position:absolute;right:16px;bottom:96px;height:56px;border-radius:16px;background:var(--primary);color:var(--onPrimary);display:flex;align-items:center;gap:8px;padding:0 20px;font-weight:600;box-shadow:0 3px 8px #0005}
+.btn{height:48px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 24px;font-weight:600;background:var(--primary);color:var(--onPrimary);white-space:nowrap}
+.btn.out{background:none;color:var(--primary);border:1px solid var(--outline)}
+.btn.text{background:none;color:var(--primary);padding:0 12px}
+.btn.off{background:var(--surfaceContainerHighest);color:var(--onSurfaceVariant)}
+.foot{padding:12px 16px 24px;display:flex;gap:12px;flex:none}.foot .btn{flex:1}
+.empty{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:0 24px}
+.empty h3{font-size:24px;line-height:30px}
+.empty p{color:var(--onSurfaceVariant);font-size:16px;line-height:24px}
+.rail{width:180px;height:120px;margin-bottom:8px;stroke:var(--outline);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hero{height:360px;border-radius:16px;background:var(--garmentMat);padding:24px;position:relative}
+.scrim{position:absolute;inset:0;background:#0007;display:flex}
+.sheet{margin-top:auto;width:100%;background:var(--surfaceContainerLow);border-radius:28px 28px 0 0;padding:12px 16px 24px}
+.handle{width:32px;height:4px;border-radius:9px;background:var(--outline);margin:0 auto 16px}
+.row{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 8px}
+.row p{color:var(--onSurfaceVariant);font-size:12px;line-height:16px}
+.row b{font-size:16px;line-height:24px;font-weight:600}
+.dialog{margin:auto 32px;background:var(--surfaceContainerHigh);border-radius:28px;padding:24px;width:100%}
+.dialog h3{font-size:24px;line-height:30px;margin-bottom:12px}
+.dialog p{color:var(--onSurfaceVariant)}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}
+.field{height:56px;border:1px solid var(--outline);border-radius:8px;display:flex;align-items:center;padding:0 16px;position:relative;font-size:16px;margin-top:14px;color:var(--onSurface)}
+.field label{position:absolute;top:-8px;left:12px;background:var(--surface);padding:0 4px;font-size:12px;line-height:16px;color:var(--onSurfaceVariant)}
+.wrap{display:flex;flex-wrap:wrap;column-gap:8px}
+.lbl{font-weight:600;margin-top:12px}
+.sw{width:48px;height:48px;display:grid;place-items:center}.sw i{width:32px;height:32px;border-radius:99px;border:1px solid var(--outline)}
+.sw.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--primary)}
+.progress{height:4px;border-radius:9px;background:var(--surfaceContainerHighest);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--primary);width:40%}
+.busy .progress i{animation:run 1.4s cubic-bezier(.2,0,0,1) infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.canvas{aspect-ratio:3/4;border-radius:16px;background:var(--garmentMat);position:relative}
+.piece{position:absolute}
+.sel{position:absolute;inset:-6px;border:2px solid var(--primary);border-radius:4px}
+.sel b{position:absolute;width:16px;height:16px;border-radius:9px;background:var(--primary);border:2px solid #fff}
+.tools{display:flex;justify-content:space-between;margin:8px 0;background:var(--surfaceContainer);border-radius:16px;padding:4px}
+.strip{display:flex;gap:8px;overflow:hidden}.strip .tile{width:72px;flex:none;padding:6px}
+.strip .add{width:72px;flex:none;border:1px dashed var(--outline);border-radius:12px;display:grid;place-items:center;color:var(--primary)}
+.outfits{display:grid;grid-template-columns:1fr 1fr;gap:16px 8px}
+.outfits .canvas{border-radius:12px}
+.outfits p{font-weight:600;margin-top:8px}
+.card{background:var(--surfaceContainer);border-radius:16px;padding:16px;margin-bottom:16px}
+.card h3{margin-bottom:4px}.card p{color:var(--onSurfaceVariant);margin-bottom:16px}
+.card.err{background:var(--errorContainer);color:var(--onErrorContainer)}.card.err p{color:inherit}
+.snack{position:absolute;left:12px;right:12px;bottom:92px;background:var(--inverseSurface);color:var(--inverseOnSurface);border-radius:8px;padding:0 4px 0 16px;min-height:48px;display:flex;align-items:center;justify-content:space-between}
+.snack b{color:var(--inversePrimary);padding:14px 12px}
+
+.test{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.pane{border-radius:16px;padding:16px}
+.pane .grid{grid-template-columns:repeat(5,1fr);margin-top:12px}
+.pane .tile{padding:5px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.swatch{border-radius:12px;padding:12px;min-height:76px;font-size:12px;line-height:16px;border:1px solid var(--outlineVariant)}
+.swatch b{display:block;font-size:14px;line-height:20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:40px;align-items:start}
+.spec{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.spec div{text-align:center;font-size:12px;line-height:16px}
+.spec i{display:block;margin:0 auto 6px;background:var(--primary)}
+.spec .r{width:64px;height:64px}
+.type p{border-bottom:1px solid var(--outlineVariant);padding:8px 0;overflow-wrap:anywhere}
+.comps{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+footer{padding:56px 0;font-size:14px;color:var(--onSurfaceVariant)}
+@media (prefers-reduced-motion:reduce){.busy .progress i{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Your wardrobe, on a fitting-room mat</h1>
+  <p>A design direction for the app. Neutral surfaces so your clothes keep their true colour, one accent used only for things you can tap, and every cutout resting on the same grey mat. The clothes here are drawings standing in for your photos.</p>
+</header>
+<div class="bar"><div>
+  <div class="seg" id="theme"><b>Theme</b></div>
+  <div class="seg" id="accent"><b>Accent</b></div>
+  <div class="seg" id="mood"><b>Surfaces</b></div>
+</div></div>
+<main>
+<section>
+  <h2>Choices for you</h2>
+  <p class="lede">Try the switches above, then reply with what you prefer. Saying nothing on a point means the recommendation stands.</p>
+  <div class="asks">
+    <div><h3>Accent colour</h3><ul><li><b>Denim</b> (recommended): familiar next to clothes, clearly different from the red used for errors.</li><li><b>Bottle green</b>: calmer, a bit more like a shop.</li><li><b>Plum</b>: the most personality, competes more with pink and red clothes.</li></ul></div>
+    <div><h3>Surfaces</h3><ul><li><b>Studio</b> (recommended): pure greys, so a cream shirt looks cream.</li><li><b>Linen</b>: warmer and cosier, but it shifts how whites and beiges look.</li></ul></div>
+    <div><h3>Theme</h3><ul><li><b>Follow the phone</b> (recommended).</li><li>Always light: truest colours, glaring at night.</li></ul></div>
+    <div><h3>Building outfits</h3><ul><li><b>Free canvas</b> (recommended, designed below): drag, resize, rotate, layer.</li><li>Fixed slots for top, bottom and shoes: quicker, but no layering of jackets or accessories.</li></ul></div>
+  </div>
+</section>
+
+<section><h2>Screens</h2><p class="lede">Drawn at 360 by 740, one pixel to one Android dp.</p><div class="shots" id="shots"></div></section>
+
+<section>
+  <h2>Very light and very dark clothes</h2>
+  <p class="lede">White, pale grey, mid grey, navy and black on the mat. The soft edge around each cutout is what keeps a pale garment visible on a pale mat. Turn it off to see the difference.</p>
+  <div class="seg" id="halo" style="margin-bottom:16px"><b>Soft edge</b></div>
+  <div class="test" id="test"></div>
+</section>
+
+<section><h2>Colour</h2><p class="lede">Named after Material 3 roles, so they drop into a Compose ColorScheme. Text pairs meet 4.5:1 and outlines 3:1.</p><div class="swatches" id="swatches"></div></section>
+
+<section class="two">
+  <div><h2>Type</h2><p class="lede">Bricolage Grotesque for titles, Instrument Sans for everything you read. Both ship inside the app.</p><div class="type" id="type"></div></div>
+  <div>
+    <h2>Spacing, shape, elevation</h2>
+    <div class="spec" id="spacing"></div><div class="spec" id="radius"></div><div class="spec" id="elev"></div>
+    <h2>Controls</h2>
+    <div class="comps" id="comps"></div>
+    <h2 style="margin-top:32px">Motion</h2>
+    <p class="lede" style="margin-bottom:12px">One moment gets attention: when the background is removed it fades away and the garment settles onto the mat. Everything else is quick and quiet.</p>
+    <button class="btn" id="play" style="border:0;font:600 14px 'Instrument Sans';cursor:pointer">Play the reveal</button>
+    <div class="hero" id="demo" style="width:240px;height:300px;margin-top:16px"></div>
+  </div>
+</section>
+<footer>Fonts under the SIL Open Font License. Icons are Material Symbols, Apache 2.0.</footer>
+</main>
+
+<script src="tokens.js"></script>
+<script>
+const T=window.TOKENS, $=s=>document.querySelector(s);
+const ic=n=>`<svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="${T.icons[n]}"/></svg>`;
+
+/* drawn stand-ins for photographed cutouts */
+const S='stroke="#0004" stroke-width=".8" fill="none"';
+const shapes={
+ tee:c=>`<path fill="${c}" d="M33 14q17 9 34 0l27 13-9 19-12-5v49q-23 4-46 0V41l-12 5-9-19z"/><path ${S} d="M37 16q13 12 26 0M27 41V28M73 41V28M28 85q22 3 44 0"/>`,
+ shirt:c=>`<path fill="${c}" d="M36 10h28l21 10 7 58-12 2-7-40v50q-23 5-46 0V40l-7 40-12-2 7-58z"/><path ${S} d="M50 20v72M36 10l14 12 14-12M58 36h12v10H58z"/>`,
+ jumper:c=>`<path fill="${c}" d="M37 13q13 6 26 0l23 10 9 57-13 3-9-41v43q-23 3-46 0V42l-9 41-13-3 9-57z"/><path ${S} d="M39 15q11 9 22 0M28 78q22 2 44 0M6 74l12 3M94 74l-12 3"/>`,
+ coat:c=>`<path fill="${c}" d="M36 7h28l20 11 9 66-12 2-9-45 3 53q-25 5-50 0l3-53-9 45-12-2 9-66z"/><path stroke="#8886" stroke-width=".9" fill="none" d="M36 7l14 24 14-24M50 31v64M30 62h12M58 62h12"/>`,
+ trousers:c=>`<path fill="${c}" d="M31 6h38l8 89H59L50 38l-9 57H23z"/><path stroke="#8887" stroke-width=".8" fill="none" d="M31 13h38M50 13v25M34 15q1 9-6 12M66 15q-1 9 6 12"/>`,
+ skirt:c=>`<path fill="${c}" d="M35 18h30l20 68q-35 10-70 0z"/><path ${S} d="M35 25h30M43 25l-9 64M57 25l9 64"/>`,
+ sneaker:c=>`<path fill="${c}" d="M8 45q14 6 24-4l12 5q14 14 34 17 15 3 16 12H7q-4-15 1-30z"/><path fill="#f2f2f0" d="M6 72h88q1 8-6 9H11q-6-1-5-9z"/><path ${S} d="M36 45l-6 9M44 49l-6 9M52 55l-6 8M6 75h88"/>`,
+ boot:c=>`<path fill="${c}" d="M25 12h29l2 48q10 10 26 13 8 3 7 13H24z"/><path fill="#333" d="M24 83h65v7H62l-2-4H45l-1 4H24z"/><path stroke="#8886" stroke-width=".9" fill="none" d="M36 14q0 30 8 36M26 20h27"/>`,
+ bag:c=>`<path ${S.replace('#0004',c)} style="stroke-width:5" d="M34 44q0-28 16-28t16 28"/><path fill="${c}" d="M18 40h64l7 48H11z"/><path ${S} d="M22 52h56"/>`
+};
+const g=(k,c,style='')=>`<svg class="g" viewBox="0 0 100 100" style="${style}" aria-hidden="true">${shapes[k](c)}</svg>`;
+const W={tee:['tee','#f7f7f5'],jeans:['trousers','#40618c'],trou:['trousers','#171717'],sneak:['sneaker','#f4f4f2'],coat:['coat','#1b1b1d'],jump:['jumper','#b98b58'],skirt:['skirt','#9d3b35'],boot:['boot','#1a1818'],shirt:['shirt','#c9d8ea'],bag:['bag','#6f4a32'],tee2:['tee','#1d2a47'],sage:['jumper','#8fa08a']};
+const it=(n,s)=>g(...W[n],s);
+const tile=n=>`<div class="tile">${it(n)}</div>`;
+
+const status='<div class="status"></div>';
+const hdr=(t,right='',back=false)=>`<div class="top${back?' back':''}">${back?`<span class="ib">${ic(back==='x'?'close':'arrow_back')}</span>`:''}<h3>${t}</h3>${right}</div>`;
+const nav=i=>`<div class="nav"><div class="${i?'':'on'}"><i>${ic(i?'checkroom':'checkroom_fill')}</i>Wardrobe</div><div class="${i?'on':''}"><i>${ic(i?'style_fill':'style')}</i>Outfits</div></div>`;
+const fab=(t)=>`<div class="fab">${ic('add')}${t}</div>`;
+const chip=(t,on)=>`<span class="chip${on?' on':''}"><span>${on?ic('check'):''}${t}</span></span>`;
+const chips=a=>`<div class="chips">${a.map((t,i)=>chip(t,!i)).join('')}</div>`;
+const settings=`<span class="ib">${ic('settings')}</span>`;
+const gridItems=['tee','trou','sneak','jump','coat','jeans','skirt','shirt','boot','tee2','bag','sage'];
+const wardrobe=status+hdr('Wardrobe',settings)+`<div class="body">${chips(['All','Tops','Bottoms','Shoes','Outerwear'])}<div class="grid">${gridItems.map(tile).join('')}</div></div>`+fab('Add clothes')+nav(0);
+
+const P=(n,x,y,w,r=0,sel)=>`<div class="piece" style="left:${x}%;top:${y}%;width:${w}%;aspect-ratio:1;transform:rotate(${r}deg)">${it(n)}${sel?'<div class="sel"><b style="left:-9px;top:-9px"></b><b style="right:-9px;top:-9px"></b><b style="left:-9px;bottom:-9px"></b><b style="right:-9px;bottom:-9px"></b></div>':''}</div>`;
+const looks=[
+ ['Office Monday',P('shirt',12,4,56)+P('trou',30,36,62)+P('boot',6,70,32)],
+ ['Weekend',P('jump',6,6,58)+P('jeans',38,32,62)+P('sneak',8,68,36)],
+ ['Dinner out',P('tee2',20,4,52)+P('skirt',22,36,58)+P('bag',62,28,34)+P('boot',56,72,30)],
+ ['Rain',P('coat',8,4,70)+P('trou',42,36,56)+P('boot',10,70,32)]];
+
+const screens=[
+['Wardrobe','Clothes fill the screen with no labels. Filter by category, add with one button.',wardrobe],
+['Wardrobe, first run','Empty screens say what to do next.',status+hdr('Wardrobe',settings)+`<div class="body" style="height:100%"><div class="empty"><svg class="rail" viewBox="0 0 180 120"><path d="M10 14h160M90 14v18q0 10-10 12M80 44q-6 0-6 7M80 44L38 80q-6 8 4 8h76q10 0 4-8z"/></svg><h3>No clothes yet</h3><p>Take a photo of something on a plain background that contrasts with it. It stays on this phone.</p><div class="btn">${ic('photo_camera')}Take a photo</div><div class="btn text">Choose from gallery</div></div></div>`+nav(0)],
+['Add clothes','A bottom sheet keeps the wardrobe in view.',wardrobe+`<div class="scrim"><div class="sheet"><div class="handle"></div><div class="row">${ic('photo_camera')}<div><b>Take a photo</b><p>Opens your camera</p></div></div><div class="row">${ic('photo_library')}<div><b>Choose from gallery</b><p>Use a photo you already have</p></div></div></div></div>`],
+['Removing the background','Loading, on the phone itself. You can skip the wait.',status+hdr('New item','','x')+`<div class="body busy"><div class="hero" style="background:#8c7b69;border-radius:16px">${it('jump','filter:none')}</div><div class="progress" style="margin:24px 0 16px"><i></i></div><h3>Removing the background</h3><p style="color:var(--onSurfaceVariant)">This takes a few seconds.</p></div><div class="foot"><div class="btn out">Keep original photo</div></div>`],
+['Item details','Only the category is required.',status+hdr('New item','','x')+`<div class="body"><div class="hero" style="height:224px;padding:16px">${it('jump')}</div><div class="lbl">Category</div><div class="wrap">${chip('Tops',1)}${['Bottoms','Shoes','Outerwear','Accessories'].map(t=>chip(t)).join('')}</div><div class="lbl">Colour, optional</div><div style="display:flex;margin:0 -4px">${['#f7f7f5','#171717','#888','#2a4c8f','#b98b58','#9d3b35','#557a50'].map((c,i)=>`<span class="sw${i==4?' on':''}" ><i style="background:${c}"></i></span>`).join('')}</div><div class="lbl">Season, optional</div><div class="wrap">${['Spring','Summer','Autumn','Winter'].map(t=>chip(t)).join('')}</div></div><div class="foot"><div class="btn">Save item</div></div>`],
+['Background removal failed','The original photo is kept, so nothing is lost.',status+hdr('New item','','x')+`<div class="body"><div class="hero" style="background:#8c7b69">${it('jump','filter:none')}</div><div class="card err" style="margin-top:16px"><h3 style="display:flex;gap:8px;align-items:center">${ic('error')}Background not removed</h3><p style="margin:4px 0 0">The garment and what is behind it look too alike. Use the photo as it is, or retake it on a contrasting surface.</p></div></div><div class="foot"><div class="btn out">Retake</div><div class="btn">Use photo</div></div>`],
+['Item and delete warning','Names the outfits that will lose the item.',status+hdr('Jumper',`<span class="ib">${ic('edit')}</span><span class="ib">${ic('delete')}</span>`,true)+`<div class="body"><div class="hero">${it('jump')}</div><p style="margin-top:16px;font-size:16px">Tops, autumn and winter</p></div><div class="scrim"><div class="dialog"><h3>Delete this jumper?</h3><p>It is used in “Weekend” and will be removed from that outfit. This can’t be undone.</p><div class="actions"><div class="btn text">Cancel</div><div class="btn" style="background:var(--error);color:var(--onError)">Delete</div></div></div></div>`],
+['Outfit canvas','Drag to move. The bar gives every gesture a button, for one-handed use and screen readers.',status+hdr('New outfit','<div class="btn" style="margin-right:12px">Save</div>','x')+`<div class="body"><div class="canvas">${P('jump',6,6,58)}${P('jeans',36,30,62,0,1)}${P('sneak',8,68,36,-8)}</div><div class="tools">${['flip_to_front','flip_to_back','zoom_out','zoom_in','rotate_right','delete'].map(n=>`<span class="ib">${ic(n)}</span>`).join('')}</div><div class="strip"><span class="add" style="height:96px">${ic('add')}</span>${['tee','trou','coat','boot'].map(tile).join('')}</div></div>`],
+['Outfits','Each thumbnail is the canvas as you left it.',status+hdr('Outfits',settings)+`<div class="body"><div class="outfits">${looks.map(l=>`<div><div class="canvas">${l[1]}</div><p>${l[0]}</p></div>`).join('')}</div></div>`+fab('New outfit')+nav(1)],
+['Outfits, first run','If the wardrobe is empty too, the button adds clothes instead.',status+hdr('Outfits',settings)+`<div class="body" style="height:100%"><div class="empty"><div style="display:flex;gap:8px;width:220px;margin-bottom:8px">${['tee','jeans','sneak'].map(tile).join('')}</div><h3>No outfits yet</h3><p>Put pieces from your wardrobe together and save the ones you like.</p><div class="btn">${ic('add')}New outfit</div></div></div>`+nav(1)],
+['Backup','Export and restore, with plain progress.',status+hdr('Backup','',true)+`<div class="body busy"><div class="card"><h3>Export everything</h3><p>Your clothes and outfits exist only on this phone. Save a copy somewhere else now and then.</p><div class="progress"><i></i></div><p style="margin:8px 0 0">Saving 34 of 86 photos</p></div><div class="card"><h3>Restore from a backup</h3><p>Replaces everything in the app with the contents of a backup file.</p><div class="btn out">${ic('upload_file')}Choose backup file</div></div></div>`],
+['Restore confirmation','Says exactly what gets replaced.',status+hdr('Backup','',true)+`<div class="scrim"><div class="dialog"><h3>Replace your wardrobe?</h3><p>The 86 items and 12 outfits on this phone will be replaced by 71 items and 9 outfits from the backup.</p><div class="actions"><div class="btn text">Cancel</div><div class="btn">Replace</div></div></div></div>`],
+['Restore failed','What happened, what is safe, what to do.',status+hdr('Backup','',true)+`<div class="body"><div class="card err"><h3>Couldn’t restore that file</h3><p>It is damaged or is not a wardrobe backup. Nothing on this phone has changed.</p><div class="btn" style="background:var(--onErrorContainer);color:var(--errorContainer)">Choose another file</div></div></div>`],
+['Deleting an outfit','Small actions can be undone from a snackbar.',status+hdr('Outfits',settings)+`<div class="body"><div class="outfits">${looks.slice(0,3).map(l=>`<div><div class="canvas">${l[1]}</div><p>${l[0]}</p></div>`).join('')}</div></div><div class="snack">Outfit deleted<b>Undo</b></div>`+nav(1)],
+];
+
+const state={theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',accent:'denim',mood:'studio',halo:'on'};
+try{Object.assign(state,JSON.parse(localStorage.getItem('wardrobe-preview')||'{}'))}catch(e){}
+const opts={theme:[['light','Light'],['dark','Dark']],accent:[['denim','Denim'],['bottle','Bottle green'],['plum','Plum']],mood:[['studio','Studio'],['linen','Linen']],halo:[['on','On'],['off','Off']]};
+const vars=c=>Object.entries(c).map(([k,v])=>`--${k}:${v}`).join(';');
+
+function colours(){
+  const c=T.schemes[state.mood][state.accent][state.theme];
+  document.documentElement.style.cssText=vars(c)+`;color-scheme:${state.theme}`;
+  const pairs=[['surface','onSurface'],['surfaceContainer','onSurfaceVariant'],['primary','onPrimary'],['primaryContainer','onPrimaryContainer'],['error','onError'],['errorContainer','onErrorContainer'],['inverseSurface','inverseOnSurface'],['garmentMat','onSurface'],['outline','surface']];
+  $('#swatches').innerHTML=pairs.map(([b,f])=>`<div class="swatch" style="background:${c[b]};color:${c[f]}"><b>${b}</b>${c[b]}</div>`).join('');
+  $('#test').className='test'+(state.halo==='off'?' nohalo':'');
+  $('#test').innerHTML=['light','dark'].map(t=>{const s=T.schemes[state.mood][state.accent][t];return `<div class="pane" style="${vars(s)};background:${s.surface};color:${s.onSurface}"><h3>${t==='light'?'Light':'Dark'} theme</h3>${['tee','trousers','shoes'].map((k,r)=>`<div class="grid">${['#f7f7f5','#d6d6d6','#808080','#1d2a47','#161616'].map(col=>`<div class="tile">${g(['tee','trousers','sneaker'][r],col)}</div>`).join('')}</div>`).join('')}</div>`}).join('');
+  for(const k in opts)document.querySelectorAll(`#${k} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===state[k]));
+}
+for(const k in opts)for(const [v,l] of opts[k]){
+  const b=document.createElement('button');b.dataset.v=v;
+  b.innerHTML=(k==='accent'?`<span class="dot" style="background:${T.schemes.studio[v].light.primary}"></span>`:'')+l;
+  b.onclick=()=>{state[k]=v;try{localStorage.setItem('wardrobe-preview',JSON.stringify(state))}catch(e){}colours()};
+  $('#'+k).append(b);
+}
+$('#shots').innerHTML=screens.map(([t,d,h])=>`<figure><div class="phone" role="img" aria-label="${t} screen">${h}</div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('');
+$('#type').innerHTML=Object.entries(T.type).map(([n,s])=>`<p style="font:${s.weight} ${s.size}px/${s.lineHeight}px '${s.family}';letter-spacing:${s.tracking}px">${n} ${s.size}/${s.lineHeight}</p>`).join('');
+$('#spacing').innerHTML=Object.entries(T.spacing).map(([n,v])=>`<div><i style="width:${v}px;height:${v}px"></i>${n}<br>${v}</div>`).join('');
+$('#radius').innerHTML=Object.entries(T.shape).map(([n,v])=>`<div><i class="r" style="border-radius:${v}px;background:var(--garmentMat)"></i>${n==='extraSmall'?'x-small':n==='extraLarge'?'x-large':n}<br>${v===999?'pill':v}</div>`).join('');
+$('#elev').innerHTML=Object.entries(T.elevation).map(([n,v])=>`<div><i class="r" style="border-radius:12px;background:var(--surface);box-shadow:0 ${v}px ${v*2}px #0005"></i>${n}<br>${v}dp</div>`).join('');
+$('#comps').innerHTML=`<div class="btn">Filled</div><div class="btn out">Outlined</div><div class="btn text">Text</div><div class="btn off">Disabled</div>${chip('Selected',1)}${chip('Chip')}`;
+const demo=$('#demo');
+demo.innerHTML=`<div id="bg" style="position:absolute;inset:0;border-radius:16px;background:#8c7b69"></div><div id="gm" style="position:relative;height:100%">${it('jump')}</div>`;
+$('#play').onclick=()=>{
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('#bg').style.opacity=$('#bg').style.opacity==='0'?1:0;return}
+  $('#bg').animate([{opacity:1},{opacity:1,offset:.3},{opacity:0}],{duration:900,fill:'forwards'});
+  $('#gm').animate([{transform:'none'},{transform:'scale(1.06)',offset:.5},{transform:'none'}],{duration:900,easing:'cubic-bezier(.2,0,0,1)'});
+};
+colours();
+</script>
+</body>
+</html>
